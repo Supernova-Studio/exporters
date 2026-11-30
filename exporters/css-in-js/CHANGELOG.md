@@ -1,11 +1,17 @@
 ### CSS in JS Exporter Release Notes
 All the updates to this exporter are documented in this file.
 
-## 2.3.1 - 2026-11-25
+## 2.4.1 - 2026-11-30
 
 ### 🐞 Fixed
 
 Colors in the HSL formats are written as `hsl(222, 84%, 52%)` and `hsla(222, 84%, 52%, 0.256)`. They were `hsl(222%, 84%, 52%)`, with a percent on the hue, which browsers do not accept, so the color did not show.
+
+## 2.4.0 - 2026-11-25
+
+### 🚀 New
+
+New "Repeated words" setting in Token names. "Remove all" (default) writes a word repeated inside one token or group name once again, as before 2.3.0: "Super super token" exports as `colorSuperToken`. "Remove where names meet" keeps the 2.3.0 names. If two tokens now share a name, for example "Fast-fast themed ref" and "Fast themed ref" → `durationFastThemedRef` and `durationFastThemedRef_copy_1`, pick "Remove where names meet" or "Keep all". "Keep all" also keeps a word repeated where a group meets the token name or the token type prefix meets a group: "Neutral 500" in the "Neutral" group exports as `colorNeutralNeutral500`.
 
 ## 2.3.0 - 2026-11-23
 
