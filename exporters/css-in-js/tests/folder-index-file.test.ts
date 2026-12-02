@@ -71,6 +71,14 @@ describe("folderIndexOutputFile — peer themed file gating", () => {
     expect(content).toContain('import { FontFamilyTokens } from "./font-family";')
   })
 
+  test("1b. Base folder index with Easing tokens → Easing is imported and spread", () => {
+    setConfig({ exportOnlyThemedTokens: false, exportBaseValues: true })
+    const file = (folderIndexOutputFile as any)(allTokens, "base")
+    const content = file.content
+    expect(content).toContain('import { EasingTokens } from "./easing";')
+    expect(content).toContain("...EasingTokens,")
+  })
+
   test("2. Themed folder index, exportOnlyThemedTokens=true, only colors+shadows overridden → only those types imported", () => {
     setConfig({ exportOnlyThemedTokens: true, exportBaseValues: true })
     // darkColorOnlyTheme overrides colors and shadowToBase. No typography/font overrides.

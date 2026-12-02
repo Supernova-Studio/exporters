@@ -3,7 +3,7 @@ import { OutputTextFile, Token, TokenGroup, TokenType } from "@supernovaio/sdk-e
 import { exportConfiguration } from ".."
 import { tokenObjectKeyName, resetTokenNameTracking } from "../content/token"
 import { TokenTheme } from "@supernovaio/sdk-exporters"
-import { DEFAULT_STYLE_FILE_NAMES } from "../constants/defaults"
+import { DEFAULT_STYLE_FILE_NAMES, EXPORTED_TOKEN_TYPES } from "../constants/defaults"
 import { formatTokenValue } from "../utils/value-formatter"
 
 /** File name (without extension) for a given token type, honoring customizeStyleFileNames. */
@@ -97,7 +97,7 @@ export function styleOutputFile(
   // Token types whose peer themed file will exist alongside this one
   const peerThemedTypes = new Set<TokenType>()
   if (themePath && theme) {
-    for (const t of Object.values(TokenType)) {
+    for (const t of EXPORTED_TOKEN_TYPES) {
       if (t !== type && selectTokensForFile(t, tokens, themePath, theme) !== null) {
         peerThemedTypes.add(t)
       }

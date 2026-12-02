@@ -18,6 +18,7 @@ import {
   TextDecorationToken,
   TextCaseToken,
 } from "@supernovaio/sdk-exporters"
+import { EASING_TOKEN_TYPE, EasingToken, EasingTokenValue } from "@supernovaio/export-utils"
 
 const groupForType = (type: TokenType): TokenGroup =>
   ({
@@ -39,6 +40,7 @@ export const tokenGroups: Array<TokenGroup> = [
   groupForType(TokenType.fontWeight),
   groupForType(TokenType.textDecoration),
   groupForType(TokenType.textCase),
+  groupForType(EASING_TOKEN_TYPE),
 ]
 
 const colorValue = (r: number, g: number, b: number, refId: string | null = null): ColorTokenValue => ({
@@ -141,6 +143,31 @@ const makeTextCase = (id: string, name: string, textCase: TextCase): TextCaseTok
     propertyValues: {},
   } as unknown as TextCaseToken)
 
+const curveValue = (x1: number, y1: number, x2: number, y2: number, refId: string | null = null): EasingTokenValue => ({
+  type: "CubicBezier",
+  x1,
+  y1,
+  x2,
+  y2,
+  referencedTokenId: refId,
+})
+
+const holdValue: EasingTokenValue = { type: "Hold", referencedTokenId: null }
+
+const makeEasing = (id: string, name: string, value: EasingTokenValue): EasingToken =>
+  ({
+    id,
+    idInVersion: id,
+    name,
+    description: "",
+    tokenType: EASING_TOKEN_TYPE,
+    parentGroupId: `group-${EASING_TOKEN_TYPE}`,
+    value,
+    origin: null,
+    properties: [],
+    propertyValues: {},
+  } as unknown as EasingToken)
+
 const makeTypography = (id: string, name: string, value: TypographyTokenValue): TypographyToken =>
   ({
     id,
@@ -223,6 +250,17 @@ export const typographyHeadingDark = makeTypography("ty-heading", "Heading", {
 })
 
 /**
+ * Easing tokens. darkTheme flips Standard to Hold and Hold to a curve, and points Alias at Back.
+ */
+export const easingStandard = makeEasing("e-standard", "Standard", curveValue(0.42, 0, 0.58, 1))
+export const easingStandardDark = makeEasing("e-standard", "Standard", holdValue)
+export const easingBack = makeEasing("e-back", "Back", curveValue(0.6000000001, -0.28, 0.735, 0.045))
+export const easingHold = makeEasing("e-hold", "Hold", holdValue)
+export const easingHoldDark = makeEasing("e-hold", "Hold", curveValue(0.4, 0, 0.2, 1))
+export const easingAlias = makeEasing("e-alias", "Alias", curveValue(0.42, 0, 0.58, 1, "e-standard"))
+export const easingAliasDark = makeEasing("e-alias", "Alias", curveValue(0.6, -0.28, 0.735, 0.045, "e-back"))
+
+/**
  * Full unthemed token set (base values).
  */
 export const allTokens: Array<Token> = [
@@ -242,6 +280,10 @@ export const allTokens: Array<Token> = [
   textCaseBase,
   textCaseUpper,
   typographyHeading,
+  easingStandard,
+  easingBack,
+  easingHold,
+  easingAlias,
 ]
 
 /**
@@ -267,10 +309,14 @@ export const tokensWithDarkApplied: Array<Token> = [
   textCaseBase,
   textCaseUpper,
   typographyHeadingDark,
+  easingStandardDark,
+  easingBack,
+  easingHoldDark,
+  easingAliasDark,
 ]
 
 /**
- * darkTheme: overrides primary, secondary, shadowThemed, shadowToBase, typographyHeading.
+ * darkTheme: overrides primary, secondary, shadowThemed, shadowToBase, typographyHeading, easingStandard, easingHold, easingAlias.
  * Does NOT override colorBaseGray, colorBaseBlue, shadowBase, font sub-tokens.
  */
 export const darkTheme: TokenTheme = {
@@ -292,6 +338,9 @@ export const darkTheme: TokenTheme = {
     shadowThemedDark,
     shadowToBaseDark,
     typographyHeadingDark,
+    easingStandardDark,
+    easingHoldDark,
+    easingAliasDark,
   ],
 } as unknown as TokenTheme
 

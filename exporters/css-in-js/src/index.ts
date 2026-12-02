@@ -1,4 +1,4 @@
-import { Supernova, PulsarContext, RemoteVersionIdentifier, AnyOutputFile, TokenType, TokenTheme } from "@supernovaio/sdk-exporters"
+import { Supernova, PulsarContext, RemoteVersionIdentifier, AnyOutputFile, TokenTheme } from "@supernovaio/sdk-exporters"
 import { ExporterConfiguration, ThemeExportStyle } from "../config"
 import { indexOutputFile } from "./files/index-file"
 import { styleOutputFile } from "./files/style-file"
@@ -6,6 +6,7 @@ import { typesOutputFile } from "./files/types-file"
 import { folderIndexOutputFile } from "./files/folder-index-file"
 import { StringCase, ThemeHelper, WriteTokenPropStore } from "@supernovaio/export-utils"
 import { tokenObjectKeyName } from "./content/token"
+import { EXPORTED_TOKEN_TYPES } from "./constants/defaults"
 
 /** Exporter configuration from the resolved default configuration and user overrides */
 export const exportConfiguration = Pulsar.exportConfig<ExporterConfiguration>()
@@ -75,7 +76,7 @@ Pulsar.export(async (sdk: Supernova, context: PulsarContext): Promise<Array<AnyO
         const themeFiles = themesToApply.flatMap((theme) => {
           const themedTokens = sdk.tokens.computeTokensByApplyingThemes(tokens, tokens, [theme])
           const themePath = ThemeHelper.getThemeIdentifier(theme, StringCase.camelCase)
-          const files = Object.values(TokenType).map((type) => styleOutputFile(type, themedTokens, tokenGroups, themePath, theme))
+          const files = EXPORTED_TOKEN_TYPES.map((type) => styleOutputFile(type, themedTokens, tokenGroups, themePath, theme))
 
           // Generate folder index files independently of root index file
           if (exportConfiguration.generateFolderIndexFiles) {
@@ -87,7 +88,7 @@ Pulsar.export(async (sdk: Supernova, context: PulsarContext): Promise<Array<AnyO
 
         const baseFiles = exportConfiguration.exportBaseValues
           ? [
-              ...Object.values(TokenType).map((type) => styleOutputFile(type, tokens, tokenGroups)),
+              ...EXPORTED_TOKEN_TYPES.map((type) => styleOutputFile(type, tokens, tokenGroups)),
               ...(exportConfiguration.generateFolderIndexFiles
                 ? [folderIndexOutputFile(tokens, exportConfiguration.baseStyleFilePath)]
                 : []),
@@ -108,11 +109,11 @@ Pulsar.export(async (sdk: Supernova, context: PulsarContext): Promise<Array<AnyO
 
       case ThemeExportStyle.MergedTheme:
         const baseTokenFiles = exportConfiguration.exportBaseValues
-          ? Object.values(TokenType).map((type) => styleOutputFile(type, tokens, tokenGroups))
+          ? EXPORTED_TOKEN_TYPES.map((type) => styleOutputFile(type, tokens, tokenGroups))
           : []
 
         const themedTokens = sdk.tokens.computeTokensByApplyingThemes(tokens, tokens, themesToApply)
-        const mergedThemeFiles = Object.values(TokenType).map((type) =>
+        const mergedThemeFiles = EXPORTED_TOKEN_TYPES.map((type) =>
           styleOutputFile(type, themedTokens, tokenGroups, "themed", themesToApply[0])
         )
 
@@ -135,7 +136,7 @@ Pulsar.export(async (sdk: Supernova, context: PulsarContext): Promise<Array<AnyO
     const defaultFiles = [
       ...(exportConfiguration.exportBaseValues
         ? [
-            ...Object.values(TokenType).map((type) => styleOutputFile(type, tokens, tokenGroups)),
+            ...EXPORTED_TOKEN_TYPES.map((type) => styleOutputFile(type, tokens, tokenGroups)),
             ...(exportConfiguration.generateFolderIndexFiles ? [folderIndexOutputFile(tokens, exportConfiguration.baseStyleFilePath)] : []),
           ]
         : []),

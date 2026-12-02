@@ -1,4 +1,8 @@
+import { EASING_TOKEN_TYPE } from "@supernovaio/export-utils"
 import { TokenType } from "@supernovaio/sdk-exporters"
+
+// TODO (FV, Seva): use Object.values(TokenType) once @supernovaio/sdk-exporters is on SDK 2.7.0
+export const EXPORTED_TOKEN_TYPES: TokenType[] = [...Object.values(TokenType), EASING_TOKEN_TYPE]
 
 export const DEFAULT_STYLE_FILE_NAMES: Record<TokenType, string> = {
   Color: "color.ts",
@@ -14,6 +18,7 @@ export const DEFAULT_STYLE_FILE_NAMES: Record<TokenType, string> = {
   BorderWidth: "border-width.ts",
   BorderRadius: "border-radius.ts",
   Duration: "duration.ts",
+  [EASING_TOKEN_TYPE]: "easing.ts",
   ZIndex: "z-index.ts",
   Shadow: "shadow.ts",
   Border: "border.ts",
@@ -42,6 +47,7 @@ export const DEFAULT_TOKEN_PREFIXES: Record<TokenType, string> = {
   BorderWidth: "borderWidth",
   BorderRadius: "borderRadius",
   Duration: "duration",
+  [EASING_TOKEN_TYPE]: "easing",
   ZIndex: "zIndex",
   Shadow: "shadow",
   Border: "border",
