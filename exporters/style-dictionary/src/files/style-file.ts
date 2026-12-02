@@ -23,8 +23,7 @@ import { easingTokenValue } from "../utils/easing-value"
  * Creates a value object for a token, either as a simple value or themed values
  */
 function createTokenValue(
-  value: string | number[],
-  type: string,
+  { value, type }: { value: string | number[]; type: string },
   token: Token,
   theme?: TokenTheme
 ): any {
@@ -183,7 +182,7 @@ function processTokensToObject(
     // Generate the token's object key name based on configuration
     const name = tokenObjectKeyName(token, tokenGroups, true, collections)
 
-    const { value, type } =
+    const valueAndType =
       token.tokenType === EASING_TOKEN_TYPE
         ? easingTokenValue(token as EasingToken, mappedTokens, tokenToVariableRef)
         : {
@@ -204,7 +203,7 @@ function processTokensToObject(
     const hierarchicalObject = createHierarchicalStructure(
       token.tokenPath || [],
       token.name,
-      createTokenValue(value, type, token, theme),
+      createTokenValue(valueAndType, token, theme),
       token,
       collections
     )
