@@ -244,11 +244,14 @@ function resolve(value: string, scope: Scope): string {
 function computedValue(css: string, selector: string, property: string, isInDark = true): string {
   const root: Scope = { declarations: declarations(css, (s) => s.startsWith(":root")) }
   const element = isInDark ? { declarations: declarations(css, (s) => s === ".theme-dark"), parent: root } : root
-  const rule = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(([, selectorText]) => selectorText.trim() === selector)
+  const declarationPattern = new RegExp(`(?:^|;|\\s)${property}\\s*:\\s*([^;]+);`)
+  // The last rule that declares the property wins, as in the cascade
+  const rule = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .reverse()
+    .find(([, selectorText, body]) => selectorText.trim() === selector && declarationPattern.test(body))
   expect(rule).toBeDefined()
   const ruleScope: Scope = { declarations: declarations(rule![0], () => true), parent: element }
-  const declaration = rule![2].match(new RegExp(`(?:^|;|\\s)${property}\\s*:\\s*([^;]+);`))
-  expect(declaration).not.toBeNull()
+  const declaration = rule![2].match(declarationPattern)
   return resolve(declaration![1].trim(), ruleScope)
 }
 
@@ -471,9 +474,9 @@ describe("Easing classes", () => {
 
   test("a token named Linear wins over Tailwind's own ease-linear", async () => {
     const css = await singleFileCss(["ease-linear"])
-    const rules = [...css.matchAll(/\.ease-linear\s*\{([^}]*)\}/g)]
-    expect(rules.at(-1)![1]).toContain("transition-timing-function: var(--ease-linear)")
-    expect(css).toContain("--ease-linear: cubic-bezier(0.2, 0.3, 0.4, 0.5);")
+    expect(computedValue(css, ".ease-linear", "transition-timing-function", false)).toBe(
+      "cubic-bezier(0.2, 0.3, 0.4, 0.5)"
+    )
   })
 
   test("separate files: Easing tokens go to tailwind.easing.css, which the index imports", () => {
