@@ -160,8 +160,8 @@ const tokensWithDarkValues = {
     hold("hold"),
     curve({ id: "fast-alias", x1: 0.25, y1: 0.1, x2: 0.25, y2: 1, referencedTokenId: "fast" }),
     curve({ id: "snap", x1: 0.4, y1: 0, x2: 0.2, y2: 1 }),
-    { ...curve({ id: "ease-in-token", x1: 0.1, y1: 0.2, x2: 0.3, y2: 0.4 }), name: "Ease in" } as Token,
-    { ...curve({ id: "linear-token", x1: 0.2, y1: 0.3, x2: 0.4, y2: 0.5 }), name: "Linear" } as Token
+    curve({ id: "Ease in", x1: 0.1, y1: 0.2, x2: 0.3, y2: 0.4 }),
+    curve({ id: "Linear", x1: 0.2, y1: 0.3, x2: 0.4, y2: 0.5 })
   ],
   dark: {
     brand: brandDark,
@@ -245,7 +245,7 @@ function computedValue(css: string, selector: string, property: string, isInDark
   const root: Scope = { declarations: declarations(css, (s) => s.startsWith(":root")) }
   const element = isInDark ? { declarations: declarations(css, (s) => s === ".theme-dark"), parent: root } : root
   const declarationPattern = new RegExp(`(?:^|;|\\s)${property}\\s*:\\s*([^;]+);`)
-  // The last rule that declares the property wins, as in the cascade
+  // Tailwind writes its own `.ease-linear` before the one that reads the token, and the later rule applies
   const rule = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
     .reverse()
     .find(([, selectorText, body]) => selectorText.trim() === selector && declarationPattern.test(body))
