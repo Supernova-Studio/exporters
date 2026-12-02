@@ -5,7 +5,7 @@
     "author": "Supernova.io",
     "organization": "Supernova.io",
     "homepage": "https://supernova.io",
-    "version": "2.7.1",
+    "version": "2.8.0",
     "usesBrands": true,
     "usesThemes": true,
     "executable": "/dist/build.js",

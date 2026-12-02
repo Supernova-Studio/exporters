@@ -1,11 +1,13 @@
 import { Supernova, PulsarContext, RemoteVersionIdentifier, AnyOutputFile, TokenType, TokenTheme } from "@supernovaio/sdk-exporters"
 import { ExporterConfiguration, ThemeExportStyle, FileStructure } from "../config"
 import { styleOutputFile, combinedStyleOutputFile } from "./files/style-file"
-import { StringCase, ThemeHelper } from "@supernovaio/export-utils"
+import { StringCase, ThemeHelper, EASING_TOKEN_TYPE } from "@supernovaio/export-utils"
 import { deepMerge } from "./utils/token-hierarchy"
 
 /** Exporter configuration from the resolved default configuration and user overrides */
 export const exportConfiguration = Pulsar.exportConfig<ExporterConfiguration>()
+
+const TOKEN_TYPES = [...Object.values(TokenType), EASING_TOKEN_TYPE]
 
 /**
  * Filters out null values from an array of output files
@@ -139,7 +141,7 @@ Pulsar.export(async (sdk: Supernova, context: PulsarContext): Promise<Array<AnyO
         // │   }
         // ├── typography.json
         // └── ...
-        const valueObjectFiles = Object.values(TokenType)
+        const valueObjectFiles = TOKEN_TYPES
           .map((type) => {
             // First, create a file with base values if enabled
             const baseFile = exportConfiguration.exportBaseValues
@@ -206,12 +208,12 @@ Pulsar.export(async (sdk: Supernova, context: PulsarContext): Promise<Array<AnyO
         const themeFiles = themesToApply.flatMap((theme) => {
           const themedTokens = sdk.tokens.computeTokensByApplyingThemes(tokens, tokens, [theme])
           const themePath = ThemeHelper.getThemeIdentifier(theme, StringCase.camelCase)
-          return Object.values(TokenType)
+          return TOKEN_TYPES
             .map((type) => styleOutputFile(type, themedTokens, tokenGroups, themePath, theme, tokenCollections))
         })
         
         const baseFiles = exportConfiguration.exportBaseValues
-          ? Object.values(TokenType)
+          ? TOKEN_TYPES
               .map((type) => styleOutputFile(type, tokens, tokenGroups, '', undefined, tokenCollections))
           : []
 
@@ -247,12 +249,12 @@ Pulsar.export(async (sdk: Supernova, context: PulsarContext): Promise<Array<AnyO
         //   ├── color.json   (contains values after applying all themes)
         //   └── typography.json
         const baseTokenFiles = exportConfiguration.exportBaseValues
-          ? Object.values(TokenType)
+          ? TOKEN_TYPES
               .map((type) => styleOutputFile(type, tokens, tokenGroups, '', undefined, tokenCollections))
           : []
 
         const themedTokens = sdk.tokens.computeTokensByApplyingThemes(tokens, tokens, themesToApply)
-        const mergedThemeFiles = Object.values(TokenType)
+        const mergedThemeFiles = TOKEN_TYPES
           .map((type) => styleOutputFile(
             type, 
             themedTokens, 
@@ -288,7 +290,7 @@ Pulsar.export(async (sdk: Supernova, context: PulsarContext): Promise<Array<AnyO
   }
 
   const defaultFiles = exportConfiguration.exportBaseValues
-    ? Object.values(TokenType)
+    ? TOKEN_TYPES
         .map((type) => styleOutputFile(type, tokens, tokenGroups, '', undefined, tokenCollections))
     : []
   
