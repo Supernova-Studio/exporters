@@ -271,9 +271,6 @@ export class CSSHelper {
           return `cubic-bezier(${output.x1}, ${output.y1}, ${output.x2}, ${output.y2})`
         case "Hold":
           return "steps(1, end)"
-        default:
-          output satisfies never
-          throw new Error(`Unknown easing output: ${(output as { type: string }).type}`)
       }
     }
 

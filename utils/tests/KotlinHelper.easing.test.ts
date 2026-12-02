@@ -4,7 +4,19 @@ import { ImportCollector, KotlinHelper, TokenToKotlinOptions } from "../helpers/
 
 const easingToken = (id: string, value: EasingTokenValue) =>
   ({ id, name: id, tokenType: EASING_TOKEN_TYPE, value }) as unknown as EasingToken
-const curve = (x1: number, y1: number, x2: number, y2: number, preset?: string): EasingTokenValue => ({
+const curve = ({
+  x1,
+  y1,
+  x2,
+  y2,
+  preset
+}: {
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+  preset?: string
+}): EasingTokenValue => ({
   type: "CubicBezier",
   x1,
   y1,
@@ -14,7 +26,7 @@ const curve = (x1: number, y1: number, x2: number, y2: number, preset?: string):
   referencedTokenId: null
 })
 
-const standard = easingToken("standard", curve(0.42, 0, 0.58, 1))
+const standard = easingToken("standard", curve({ x1: 0.42, y1: 0, x2: 0.58, y2: 1 }))
 const hold = easingToken("hold", { type: "Hold", referencedTokenId: null })
 const duration = {
   id: "duration",
@@ -47,17 +59,17 @@ describe("KotlinHelper Easing tokens", () => {
   })
 
   test("curve numbers round to 3 decimals even when decimals is 0, with no -0", () => {
-    const noisy = easingToken("noisy", curve(0.41999998, -0.0001, 0.0005, 1))
+    const noisy = easingToken("noisy", curve({ x1: 0.41999998, y1: -0.0001, x2: 0.0005, y2: 1 }))
     expect(toKotlin(noisy).value).toBe("CubicBezierEasing(0.42f, 0f, 0.001f, 1f)")
   })
 
   test("Back numbers outside 0..1 keep their sign", () => {
-    const back = easingToken("back", curve(0.34, 1.45, 0.64, -0.5))
+    const back = easingToken("back", curve({ x1: 0.34, y1: 1.45, x2: 0.64, y2: -0.5 }))
     expect(toKotlin(back).value).toBe("CubicBezierEasing(0.34f, 1.45f, 0.64f, -0.5f)")
   })
 
   test("a curve with a preset writes only its numbers", () => {
-    const preset = easingToken("preset", curve(0.42, 0, 0.58, 1, "UnknownPreset"))
+    const preset = easingToken("preset", curve({ x1: 0.42, y1: 0, x2: 0.58, y2: 1, preset: "UnknownPreset" }))
     expect(toKotlin(preset).value).toBe("CubicBezierEasing(0.42f, 0f, 0.58f, 1f)")
   })
 
@@ -79,7 +91,7 @@ describe("KotlinHelper Easing tokens", () => {
   })
 
   test("an alias to a token of another type writes the linear curve that the SDK resolved", () => {
-    const alias = easingToken("alias", { ...curve(0, 0, 1, 1), referencedTokenId: duration.id })
+    const alias = easingToken("alias", { ...curve({ x1: 0, y1: 0, x2: 1, y2: 1 }), referencedTokenId: duration.id })
     expect(toKotlin(alias).value).toBe("CubicBezierEasing(0f, 0f, 1f, 1f)")
   })
 })

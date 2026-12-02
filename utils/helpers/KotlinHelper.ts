@@ -413,9 +413,6 @@ export class KotlinHelper {
       case "Hold":
         importCollector.use(ImportFlag.Easing)
         return "Easing { fraction -> if (fraction < 1f) 0f else 1f }"
-      default:
-        output satisfies never
-        throw new Error(`Unknown easing output: ${(output as { type: string }).type}`)
     }
   }
 

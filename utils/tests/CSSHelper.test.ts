@@ -895,7 +895,7 @@ import {
   describe('Easing tokens', () => {
     const easingToken = (id: string, value: EasingTokenValue) =>
       ({ id, name: id, tokenType: EASING_TOKEN_TYPE, value }) as unknown as EasingToken
-    const curve = (x1: number, y1: number, x2: number, y2: number): EasingTokenValue => ({
+    const curve = ({ x1, y1, x2, y2 }: { x1: number; y1: number; x2: number; y2: number }): EasingTokenValue => ({
       type: 'CubicBezier',
       x1,
       y1,
@@ -904,7 +904,7 @@ import {
       referencedTokenId: null
     })
 
-    const standard = easingToken('standard', curve(0.42, 0, 0.58, 1))
+    const standard = easingToken('standard', curve({ x1: 0.42, y1: 0, x2: 0.58, y2: 1 }))
     const hold = easingToken('hold', { type: 'Hold', referencedTokenId: null })
     const duration = {
       id: 'duration',
@@ -916,7 +916,7 @@ import {
     const toCSS = (token: Token, options = testOptions) => CSSHelper.tokenToCSS(token, allTokens, options)
 
     test('a curve writes cubic-bezier at 3 decimals, whatever the decimals option says', () => {
-      const noisy = easingToken('noisy', curve(0.41999998, -0.0001, 0.0005, 1.45))
+      const noisy = easingToken('noisy', curve({ x1: 0.41999998, y1: -0.0001, x2: 0.0005, y2: 1.45 }))
       expect(toCSS(noisy, { ...testOptions, decimals: 1 })).toBe('cubic-bezier(0.42, 0, 0.001, 1.45)')
     })
 
@@ -934,7 +934,7 @@ import {
     })
 
     test('an alias to a token of another type writes the linear curve that the SDK resolved', () => {
-      const alias = easingToken('alias', { ...curve(0, 0, 1, 1), referencedTokenId: duration.id })
+      const alias = easingToken('alias', { ...curve({ x1: 0, y1: 0, x2: 1, y2: 1 }), referencedTokenId: duration.id })
       expect(toCSS(alias)).toBe('cubic-bezier(0, 0, 1, 1)')
     })
   })

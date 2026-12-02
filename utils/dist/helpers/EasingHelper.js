@@ -8,7 +8,7 @@ const TokenHelper_1 = require("./TokenHelper");
 exports.EASING_TOKEN_TYPE = "Easing";
 function easingOutput(value, allTokens, allowReferences) {
     const reference = (0, TokenHelper_1.sureOptionalReference)(value.referencedTokenId, allTokens, allowReferences);
-    // An alias to a token of another type holds the linear curve that the SDK resolved
+    // An alias to a token of another type exports its own value, not a reference
     if (reference?.tokenType === exports.EASING_TOKEN_TYPE) {
         return { type: "Reference", token: reference };
     }

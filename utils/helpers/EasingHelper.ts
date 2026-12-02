@@ -26,7 +26,7 @@ export function easingOutput(
   allowReferences: boolean
 ): EasingOutput {
   const reference = sureOptionalReference(value.referencedTokenId, allTokens, allowReferences)
-  // An alias to a token of another type holds the linear curve that the SDK resolved
+  // An alias to a token of another type exports its own value, not a reference
   if (reference?.tokenType === EASING_TOKEN_TYPE) {
     return { type: "Reference", token: reference }
   }
