@@ -135,7 +135,6 @@ function processTokensToObject(
 
     const tokenName = processTokenName(t, pathSegments)
 
-    // Build segments array based on configuration
     let segments: string[] = []
     if (prefix) {
       segments.push(prefix)
@@ -179,7 +178,6 @@ function processTokensToObject(
 
   // Process each token and build the hierarchical structure
   sortedTokens.forEach(token => {
-    // Generate the token's object key name based on configuration
     const name = tokenObjectKeyName(token, tokenGroups, true, collections)
 
     const valueAndType =
