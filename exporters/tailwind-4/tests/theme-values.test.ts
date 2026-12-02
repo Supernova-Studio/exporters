@@ -245,7 +245,7 @@ function computedValue(css: string, selector: string, property: string, isInDark
   const root: Scope = { declarations: declarations(css, (s) => s.startsWith(":root")) }
   const element = isInDark ? { declarations: declarations(css, (s) => s === ".theme-dark"), parent: root } : root
   const declarationPattern = new RegExp(`(?:^|;|\\s)${property}\\s*:\\s*([^;]+);`)
-  // Tailwind writes its own `.ease-linear` before the one that reads the token, and the later rule applies
+  // Tailwind writes its own `.ease-linear` rule before the rule that uses `var(--ease-linear)`, and the later rule wins
   const rule = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
     .reverse()
     .find(([, selectorText, body]) => selectorText.trim() === selector && declarationPattern.test(body))
