@@ -218,7 +218,7 @@ describe("styleOutputFile — Easing", () => {
     expect(content).toContain("const easingAlias = 'cubic-bezier(0.42, 0, 0.58, 1)';")
   })
 
-  test("Base file: an alias to an alias listed before it is declared after it", () => {
+  test("Base file: an alias listed before the alias it references is declared after that alias", () => {
     const chain = {
       ...easingAlias,
       id: "e-chain",
