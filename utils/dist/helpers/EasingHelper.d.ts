@@ -1,7 +1,5 @@
 import { Token, TokenType } from "@supernovaio/sdk-exporters";
-/** The Easing token type, `TokenType.easing` in SDK 2.7.0 */
 export declare const EASING_TOKEN_TYPE: TokenType;
-/** The value of an Easing token, as SDK 2.7.0 gives it */
 export type EasingTokenValue = ({
     type: "CubicBezier";
     x1: number;

@@ -2,10 +2,10 @@ import { Token, TokenType } from "@supernovaio/sdk-exporters"
 import { ColorHelper } from "./ColorHelper"
 import { sureOptionalReference } from "./TokenHelper"
 
-/** The Easing token type, `TokenType.easing` in SDK 2.7.0 */
+// TODO (FV, Seva): use TokenType.easing from @supernovaio/sdk-exporters once it is on SDK 2.7.0
 export const EASING_TOKEN_TYPE = "Easing" as TokenType
 
-/** The value of an Easing token, as SDK 2.7.0 gives it */
+// TODO (FV, Seva): use EasingTokenValue from @supernovaio/sdk-exporters once it is on SDK 2.7.0
 export type EasingTokenValue = (
   { type: "CubicBezier"; x1: number; y1: number; x2: number; y2: number; preset?: string } | { type: "Hold" }
 ) & {
@@ -27,7 +27,7 @@ export function easingOutput(
 ): EasingOutput {
   const reference = sureOptionalReference(value.referencedTokenId, allTokens, allowReferences)
   // An alias to a token of another type holds the linear curve that the SDK resolved
-  if (reference && reference.tokenType === EASING_TOKEN_TYPE) {
+  if (reference?.tokenType === EASING_TOKEN_TYPE) {
     return { type: "Reference", token: reference }
   }
 
@@ -42,5 +42,8 @@ export function easingOutput(
       }
     case "Hold":
       return { type: "Hold" }
+    default:
+      value satisfies never
+      throw new Error(`Unknown easing type: ${(value as { type: string }).type}`)
   }
 }
