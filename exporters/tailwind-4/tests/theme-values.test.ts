@@ -36,7 +36,8 @@ const tokenTypes = [
   TokenType.typography,
   TokenType.fontFamily,
   TokenType.fontSize,
-  TokenType.textCase
+  TokenType.textCase,
+  EASING_TOKEN_TYPE
 ]
 const tokenGroups = tokenTypes.map(
   (type) =>
@@ -110,6 +111,22 @@ const typography = ({ id, fontSizeId, fontFamilyId }: { id: string; fontSizeId: 
     lineHeight: { measure: 1.5, unit: Unit.raw, referencedTokenId: null },
     referencedTokenId: null
   })
+const curve = ({
+  id,
+  x1,
+  y1,
+  x2,
+  y2,
+  referencedTokenId = null
+}: {
+  id: string
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+  referencedTokenId?: string | null
+}) => token(id, EASING_TOKEN_TYPE, { type: "CubicBezier", x1, y1, x2, y2, referencedTokenId })
+const hold = (id: string) => token(id, EASING_TOKEN_TYPE, { type: "Hold", referencedTokenId: null })
 
 const captionValue = (typography({ id: "caption", fontSizeId: "body-size", fontFamilyId: "body-font" }) as AnyToken)
   .value
@@ -137,7 +154,14 @@ const tokensWithDarkValues = {
     token("case-upper", TokenType.textCase, { value: TextCase.upper, referencedTokenId: null }),
     typography({ id: "body", fontSizeId: "body-size", fontFamilyId: "body-font" }),
     token("caption", TokenType.typography, { ...captionValue, lineHeight: null }),
-    token("label", TokenType.typography, captionValue)
+    token("label", TokenType.typography, captionValue),
+    curve({ id: "fast", x1: 0.25000001, y1: 0.1, x2: 0.25, y2: 1 }),
+    curve({ id: "back", x1: 0.68, y1: -0.55, x2: 0.265, y2: 1.55 }),
+    hold("hold"),
+    curve({ id: "fast-alias", x1: 0.25, y1: 0.1, x2: 0.25, y2: 1, referencedTokenId: "fast" }),
+    curve({ id: "snap", x1: 0.4, y1: 0, x2: 0.2, y2: 1 }),
+    { ...curve({ id: "ease-in-token", x1: 0.1, y1: 0.2, x2: 0.3, y2: 0.4 }), name: "Ease in" } as Token,
+    { ...curve({ id: "linear-token", x1: 0.2, y1: 0.3, x2: 0.4, y2: 0.5 }), name: "Linear" } as Token
   ],
   dark: {
     brand: brandDark,
@@ -149,7 +173,9 @@ const tokensWithDarkValues = {
       ...captionValue,
       lineHeight: { measure: 2, unit: Unit.raw, referencedTokenId: null }
     }),
-    label: token("label", TokenType.typography, { ...captionValue, lineHeight: null })
+    label: token("label", TokenType.typography, { ...captionValue, lineHeight: null }),
+    fast: curve({ id: "fast", x1: 0, y1: 0, x2: 1, y2: 1 }),
+    snap: hold("snap")
   } as Record<string, Token>
 }
 const baseTokens = tokensWithDarkValues.base
@@ -392,38 +418,8 @@ describe("Tailwind classes follow a token's theme value", () => {
 })
 
 describe("Easing classes", () => {
-  const easingGroups = [
-    ...tokenGroups,
-    { ...tokenGroups[0], id: `group-${EASING_TOKEN_TYPE}`, name: EASING_TOKEN_TYPE, tokenType: EASING_TOKEN_TYPE }
-  ] as Array<TokenGroup>
-  const curve = (id: string, x1: number, y1: number, x2: number, y2: number, referencedTokenId: string | null = null) =>
-    token(id, EASING_TOKEN_TYPE, { type: "CubicBezier", x1, y1, x2, y2, referencedTokenId })
-  const hold = (id: string) => token(id, EASING_TOKEN_TYPE, { type: "Hold", referencedTokenId: null })
-  const easingBase = [
-    curve("fast", 0.25000001, 0.1, 0.25, 1),
-    curve("back", 0.68, -0.55, 0.265, 1.55),
-    hold("hold"),
-    curve("fast-alias", 0.25, 0.1, 0.25, 1, "fast"),
-    curve("snap", 0.4, 0, 0.2, 1),
-    { ...curve("ease-in-token", 0.1, 0.2, 0.3, 0.4), name: "Ease in" } as Token
-  ]
-  const easingDark = { fast: curve("fast", 0, 0, 1, 1), snap: hold("snap") } as Record<string, Token>
-  const easingDarkTheme = {
-    id: "dark",
-    name: "Dark",
-    codeName: "dark",
-    overriddenTokens: Object.values(easingDark)
-  } as unknown as TokenTheme
-  const easingDarkTokens = easingBase.map((t) => easingDark[t.id] ?? t)
-
-  async function easingCss(candidates: Array<string>): Promise<string> {
-    const base = styleOutputFile(easingBase, easingGroups, new Set())!.content
-    const dark = styleOutputFile(easingDarkTokens, easingGroups, new Set(), "dark", [easingDarkTheme])!.content
-    return compiledCss([base, dark], candidates)
-  }
-
   test("a curve, a Back curve and a Hold token apply their values", async () => {
-    const css = await easingCss(["ease-fast", "ease-back", "ease-hold"])
+    const css = await singleFileCss(["ease-fast", "ease-back", "ease-hold"])
     expect(computedValue(css, ".ease-fast", "transition-timing-function", false)).toBe(
       "cubic-bezier(0.25, 0.1, 0.25, 1)"
     )
@@ -434,16 +430,16 @@ describe("Easing classes", () => {
   })
 
   test("Dark changes one curve and flips another to Hold", async () => {
-    const css = await easingCss(["ease-fast", "ease-snap"])
+    const css = await singleFileCss(["ease-fast", "ease-snap"])
     expect(computedValue(css, ".ease-fast", "transition-timing-function")).toBe("cubic-bezier(0, 0, 1, 1)")
     expect(computedValue(css, ".ease-snap", "transition-timing-function")).toBe("steps(1, end)")
     expect(computedValue(css, ".ease-snap", "transition-timing-function", false)).toBe("cubic-bezier(0.4, 0, 0.2, 1)")
   })
 
   test("an alias stays a reference and follows its target in Dark", async () => {
-    const base = styleOutputFile(easingBase, easingGroups, new Set())!.content
+    const base = styleOutputFile(baseTokens, tokenGroups, new Set())!.content
     expect(base).toContain("--ease-fast-alias: var(--ease-fast);")
-    const css = await easingCss(["ease-fast-alias"])
+    const css = await singleFileCss(["ease-fast-alias"])
     expect(computedValue(css, ".ease-fast-alias", "transition-timing-function", false)).toBe(
       "cubic-bezier(0.25, 0.1, 0.25, 1)"
     )
@@ -452,16 +448,16 @@ describe("Easing classes", () => {
 
   test("with references off, an alias holds the curve", () => {
     mockConfig.useReferences = false
-    const base = styleOutputFile(easingBase, easingGroups, new Set())!.content
+    const base = styleOutputFile(baseTokens, tokenGroups, new Set())!.content
     expect(base).toContain("--ease-fast-alias: cubic-bezier(0.25, 0.1, 0.25, 1);")
   })
 
   test("with a global prefix, an alias reads the prefixed variable and follows Dark", async () => {
     mockConfig.globalPrefix = "tw"
-    expect(styleOutputFile(easingBase, easingGroups, new Set())!.content).toContain(
+    expect(styleOutputFile(baseTokens, tokenGroups, new Set())!.content).toContain(
       "--ease-fast-alias: var(--tw-ease-fast);"
     )
-    const css = await easingCss(["tw:ease-fast-alias"])
+    const css = await singleFileCss(["tw:ease-fast-alias"])
     expect(computedValue(css, ".tw\\:ease-fast-alias", "transition-timing-function", false)).toBe(
       "cubic-bezier(0.25, 0.1, 0.25, 1)"
     )
@@ -469,19 +465,26 @@ describe("Easing classes", () => {
   })
 
   test("a root token named Ease in replaces Tailwind's ease-in", async () => {
-    const css = await easingCss(["ease-in"])
+    const css = await singleFileCss(["ease-in"])
     expect(computedValue(css, ".ease-in", "transition-timing-function", false)).toBe("cubic-bezier(0.1, 0.2, 0.3, 0.4)")
+  })
+
+  test("a token named Linear wins over Tailwind's own ease-linear", async () => {
+    const css = await singleFileCss(["ease-linear"])
+    const rules = [...css.matchAll(/\.ease-linear\s*\{([^}]*)\}/g)]
+    expect(rules.at(-1)![1]).toContain("transition-timing-function: var(--ease-linear)")
+    expect(css).toContain("--ease-linear: cubic-bezier(0.2, 0.3, 0.4, 0.5);")
   })
 
   test("separate files: Easing tokens go to tailwind.easing.css, which the index imports", () => {
     mockConfig.fileStructure = "separateByType"
     mockConfig.generateIndexFile = true
-    expect(generateStyleFiles(easingBase, easingGroups, new Set()).map((file) => file.name)).toContain(
+    expect(generateStyleFiles(baseTokens, tokenGroups, new Set()).map((file) => file.name)).toContain(
       "tailwind.easing.css"
     )
-    const darkFiles = generateStyleFiles(easingDarkTokens, easingGroups, new Set(), "dark", [easingDarkTheme])
+    const darkFiles = generateStyleFiles(darkTokens, tokenGroups, new Set(), "dark", [darkTheme])
     expect(darkFiles.map((file) => file.name)).toContain("tailwind.easing.css")
-    const index = indexOutputFile(easingBase, [easingDarkTheme])!.content
+    const index = indexOutputFile(baseTokens, [darkTheme])!.content
     expect(index).toContain("./base/tailwind.easing.css")
     expect(index).toContain("./dark/tailwind.easing.css")
   })
