@@ -11,7 +11,7 @@ With Generate empty style files on, an empty `easing.ts` is written too, like th
 
 ### 🐞 Fixed
 
-A token that references an alias in the same file is now declared after that alias. A chain of aliases listed out of order wrote the alias first, and the file threw "Cannot access before initialization" when it loaded.
+An alias of another alias in the same file is now declared after it. A chain of aliases listed out of order wrote the later alias first, and the file threw "Cannot access before initialization" when it loaded.
 
 ## 2.4.1 - 2026-11-30
 

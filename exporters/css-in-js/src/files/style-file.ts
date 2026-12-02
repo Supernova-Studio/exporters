@@ -85,20 +85,23 @@ export function styleOutputFile(
     const bHasRef = !!(b as any)?.value?.referencedTokenId
     return aHasRef === bHasRef ? 0 : aHasRef ? 1 : -1
   })
-  // An alias to an alias in this file is declared after its target
-  const tokensOfTypeById = new Map(tokensOfType.map((token) => [token.id, token]))
-  const sortedForDeclarations: Array<Token> = []
-  const declare = (token: Token) => {
-    if (sortedForDeclarations.includes(token)) return
-    const target = tokensOfTypeById.get((token as any)?.value?.referencedTokenId)
-    if (target) declare(target)
-    sortedForDeclarations.push(token)
-  }
-  valuesFirst.forEach(declare)
 
   // IDs of tokens declared as `const`s in this file — same-type refs to these
   // can use the bare identifier instead of importing from another module
   const localTokenIds = new Set(tokensOfType.map(t => t.id))
+
+  // An alias to an alias in this file is declared after its target
+  const visitedIds = new Set<string>()
+  const declareAfterTarget = (declared: Array<Token>, token: Token): Array<Token> => {
+    if (visitedIds.has(token.id)) return declared
+    visitedIds.add(token.id)
+    const target = mappedTokens.get((token as any)?.value?.referencedTokenId)
+    if (target && localTokenIds.has(target.id)) declareAfterTarget(declared, target)
+    declared.push(token)
+    return declared
+  }
+  const sortedForDeclarations = valuesFirst.reduce<Array<Token>>(declareAfterTarget, [])
+
   // Tokens that the theme overrides (only populated when generating themed files).
   const overriddenTokenIds = theme
     ? new Set(theme.overriddenTokens.map(o => o.id))

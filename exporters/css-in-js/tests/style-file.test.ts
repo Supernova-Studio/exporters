@@ -227,7 +227,21 @@ describe("styleOutputFile — Easing", () => {
       value: { ...easingAlias.value, referencedTokenId: "e-alias" },
     }
     const content = styleOutputFile(EASING_TOKEN_TYPE, [chain, ...allTokens], tokenGroups)!.content
+    expect(content).toContain("const easingAlias = easingStandard;")
+    expect(content).toContain("const easingChain = easingAlias;")
     expect(content.indexOf("const easingAlias =")).toBeLessThan(content.indexOf("const easingChain = easingAlias;"))
+  })
+
+  test("Base file: two aliases that reference each other still write a file", () => {
+    const alias = (id: string, targetId: string) => ({
+      ...easingAlias,
+      id,
+      idInVersion: id,
+      name: id,
+      value: { ...easingAlias.value, referencedTokenId: targetId },
+    })
+    const [a, b] = [alias("e-a", "e-b"), alias("e-b", "e-a")]
+    expect(styleOutputFile(EASING_TOKEN_TYPE, [a, b], tokenGroups)).not.toBeNull()
   })
 
   test("Themed file: each overridden token has the theme's own value", () => {
