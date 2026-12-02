@@ -12,6 +12,7 @@ import {
   Unit
 } from "@supernovaio/sdk-exporters"
 import { compile } from "tailwindcss"
+import { EASING_TOKEN_TYPE } from "@supernovaio/export-utils"
 import config from "../config.json"
 
 const mockDefaults = Object.fromEntries(
@@ -387,5 +388,101 @@ describe("Tailwind classes follow a token's theme value", () => {
     const content = styleOutputFile(merged, tokenGroups, new Set(), "themed", [firstTheme, secondTheme])!.content
     expect(content).toContain("--color-accent:")
     expect(content).toContain("--shadow-card-alias:")
+  })
+})
+
+describe("Easing classes", () => {
+  const easingGroups = [
+    ...tokenGroups,
+    { ...tokenGroups[0], id: `group-${EASING_TOKEN_TYPE}`, name: EASING_TOKEN_TYPE, tokenType: EASING_TOKEN_TYPE }
+  ] as Array<TokenGroup>
+  const curve = (id: string, x1: number, y1: number, x2: number, y2: number, referencedTokenId: string | null = null) =>
+    token(id, EASING_TOKEN_TYPE, { type: "CubicBezier", x1, y1, x2, y2, referencedTokenId })
+  const hold = (id: string) => token(id, EASING_TOKEN_TYPE, { type: "Hold", referencedTokenId: null })
+  const easingBase = [
+    curve("fast", 0.25000001, 0.1, 0.25, 1),
+    curve("back", 0.68, -0.55, 0.265, 1.55),
+    hold("hold"),
+    curve("fast-alias", 0.25, 0.1, 0.25, 1, "fast"),
+    curve("snap", 0.4, 0, 0.2, 1),
+    { ...curve("ease-in-token", 0.1, 0.2, 0.3, 0.4), name: "Ease in" } as Token
+  ]
+  const easingDark = { fast: curve("fast", 0, 0, 1, 1), snap: hold("snap") } as Record<string, Token>
+  const easingDarkTheme = {
+    id: "dark",
+    name: "Dark",
+    codeName: "dark",
+    overriddenTokens: Object.values(easingDark)
+  } as unknown as TokenTheme
+  const easingDarkTokens = easingBase.map((t) => easingDark[t.id] ?? t)
+
+  async function easingCss(candidates: Array<string>): Promise<string> {
+    const base = styleOutputFile(easingBase, easingGroups, new Set())!.content
+    const dark = styleOutputFile(easingDarkTokens, easingGroups, new Set(), "dark", [easingDarkTheme])!.content
+    return compiledCss([base, dark], candidates)
+  }
+
+  test("a curve, a Back curve and a Hold token apply their values", async () => {
+    const css = await easingCss(["ease-fast", "ease-back", "ease-hold"])
+    expect(computedValue(css, ".ease-fast", "transition-timing-function", false)).toBe(
+      "cubic-bezier(0.25, 0.1, 0.25, 1)"
+    )
+    expect(computedValue(css, ".ease-back", "transition-timing-function", false)).toBe(
+      "cubic-bezier(0.68, -0.55, 0.265, 1.55)"
+    )
+    expect(computedValue(css, ".ease-hold", "transition-timing-function", false)).toBe("steps(1, end)")
+  })
+
+  test("Dark changes one curve and flips another to Hold", async () => {
+    const css = await easingCss(["ease-fast", "ease-snap"])
+    expect(computedValue(css, ".ease-fast", "transition-timing-function")).toBe("cubic-bezier(0, 0, 1, 1)")
+    expect(computedValue(css, ".ease-snap", "transition-timing-function")).toBe("steps(1, end)")
+    expect(computedValue(css, ".ease-snap", "transition-timing-function", false)).toBe("cubic-bezier(0.4, 0, 0.2, 1)")
+  })
+
+  test("an alias stays a reference and follows its target in Dark", async () => {
+    const base = styleOutputFile(easingBase, easingGroups, new Set())!.content
+    expect(base).toContain("--ease-fast-alias: var(--ease-fast);")
+    const css = await easingCss(["ease-fast-alias"])
+    expect(computedValue(css, ".ease-fast-alias", "transition-timing-function", false)).toBe(
+      "cubic-bezier(0.25, 0.1, 0.25, 1)"
+    )
+    expect(computedValue(css, ".ease-fast-alias", "transition-timing-function")).toBe("cubic-bezier(0, 0, 1, 1)")
+  })
+
+  test("with references off, an alias holds the curve", () => {
+    mockConfig.useReferences = false
+    const base = styleOutputFile(easingBase, easingGroups, new Set())!.content
+    expect(base).toContain("--ease-fast-alias: cubic-bezier(0.25, 0.1, 0.25, 1);")
+  })
+
+  test("with a global prefix, an alias reads the prefixed variable and follows Dark", async () => {
+    mockConfig.globalPrefix = "tw"
+    expect(styleOutputFile(easingBase, easingGroups, new Set())!.content).toContain(
+      "--ease-fast-alias: var(--tw-ease-fast);"
+    )
+    const css = await easingCss(["tw:ease-fast-alias"])
+    expect(computedValue(css, ".tw\\:ease-fast-alias", "transition-timing-function", false)).toBe(
+      "cubic-bezier(0.25, 0.1, 0.25, 1)"
+    )
+    expect(computedValue(css, ".tw\\:ease-fast-alias", "transition-timing-function")).toBe("cubic-bezier(0, 0, 1, 1)")
+  })
+
+  test("a root token named Ease in replaces Tailwind's ease-in", async () => {
+    const css = await easingCss(["ease-in"])
+    expect(computedValue(css, ".ease-in", "transition-timing-function", false)).toBe("cubic-bezier(0.1, 0.2, 0.3, 0.4)")
+  })
+
+  test("separate files: Easing tokens go to tailwind.easing.css, which the index imports", () => {
+    mockConfig.fileStructure = "separateByType"
+    mockConfig.generateIndexFile = true
+    expect(generateStyleFiles(easingBase, easingGroups, new Set()).map((file) => file.name)).toContain(
+      "tailwind.easing.css"
+    )
+    const darkFiles = generateStyleFiles(easingDarkTokens, easingGroups, new Set(), "dark", [easingDarkTheme])
+    expect(darkFiles.map((file) => file.name)).toContain("tailwind.easing.css")
+    const index = indexOutputFile(easingBase, [easingDarkTheme])!.content
+    expect(index).toContain("./base/tailwind.easing.css")
+    expect(index).toContain("./dark/tailwind.easing.css")
   })
 })
