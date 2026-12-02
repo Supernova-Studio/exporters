@@ -9,7 +9,7 @@ export function easingTokenValue(
   mappedTokens: Map<string, Token>,
   tokenToVariableRef: (token: Token) => string
 ): { value: string | number[]; type: string } {
-  const type = token.value.type === "CubicBezier" ? "cubicBezier" : getTokenPrefix(token.tokenType, true)
+  const type = easingType(token)
   const output = easingOutput(token.value, mappedTokens, exportConfiguration.useReferences)
   switch (output.type) {
     case "CubicBezier":
@@ -21,5 +21,18 @@ export function easingTokenValue(
     default:
       output satisfies never
       throw new Error(`Unknown easing output: ${(output as { type: string }).type}`)
+  }
+}
+
+function easingType(token: EasingToken): string {
+  const { value } = token
+  switch (value.type) {
+    case "CubicBezier":
+      return "cubicBezier"
+    case "Hold":
+      return getTokenPrefix(token.tokenType, true)
+    default:
+      value satisfies never
+      throw new Error(`Unknown easing type: ${(value as { type: string }).type}`)
   }
 }
