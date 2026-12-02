@@ -1,3 +1,4 @@
+import { EASING_TOKEN_TYPE } from '../helpers/EasingHelper'
 import { FileNameHelper } from '../helpers/FileNameHelper'
 import { TokenType } from "@supernovaio/sdk-exporters"
 import { test, expect } from '@jest/globals'
@@ -74,6 +75,10 @@ describe('FileNameHelper', () => {
 
     it('should handle extension without dot', () => {
       expect(FileNameHelper.getDefaultStyleFileName(TokenType.color, 'scss')).toBe('color.scss')
+    })
+
+    it('should return correct filename for Easing type', () => {
+      expect(FileNameHelper.getDefaultStyleFileName(EASING_TOKEN_TYPE)).toBe('easing.css')
     })
   })
 })

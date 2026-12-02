@@ -42,6 +42,7 @@ import {
   } from '@supernovaio/sdk-exporters/build/sdk-typescript/src/model/tokens/SDKTokenValue'
   import { ColorFormat } from '../enums/ColorFormat'
   import { CSSHelper } from '../helpers/CSSHelper'
+  import { EASING_TOKEN_TYPE, EasingToken, EasingTokenValue } from '../helpers/EasingHelper'
   import { describe, test, expect } from '@jest/globals'
   
   /** Base formattable color - no refs */
@@ -888,5 +889,52 @@ import {
         { id: 'gradient', name: 'gradient', tokenType: TokenType.gradient, value: [gradient] } as GradientToken
       ]
       expect(CSSHelper.colorTokenIdsNeedingChannels(tokenList, true)).toEqual(new Set())
+    })
+  })
+
+  describe('Easing tokens', () => {
+    const easingToken = (id: string, value: EasingTokenValue) =>
+      ({ id, name: id, tokenType: EASING_TOKEN_TYPE, value }) as unknown as EasingToken
+    const curve = (x1: number, y1: number, x2: number, y2: number): EasingTokenValue => ({
+      type: 'CubicBezier',
+      x1,
+      y1,
+      x2,
+      y2,
+      referencedTokenId: null
+    })
+
+    const standard = easingToken('standard', curve(0.42, 0, 0.58, 1))
+    const hold = easingToken('hold', { type: 'Hold', referencedTokenId: null })
+    const duration = {
+      id: 'duration',
+      name: 'duration',
+      tokenType: TokenType.duration,
+      value: { measure: 200, unit: Unit.ms, referencedTokenId: null }
+    } as unknown as Token
+    const allTokens = new Map<string, Token>([standard, hold, duration].map((token) => [token.id, token]))
+    const toCSS = (token: Token, options = testOptions) => CSSHelper.tokenToCSS(token, allTokens, options)
+
+    test('a curve writes cubic-bezier at 3 decimals, whatever the decimals option says', () => {
+      const noisy = easingToken('noisy', curve(0.41999998, -0.0001, 0.0005, 1.45))
+      expect(toCSS(noisy, { ...testOptions, decimals: 1 })).toBe('cubic-bezier(0.42, 0, 0.001, 1.45)')
+    })
+
+    test('Hold writes steps(1, end)', () => {
+      expect(toCSS(hold)).toBe('steps(1, end)')
+    })
+
+    test('a reference to an Easing token writes its variable', () => {
+      expect(toCSS(easingToken('alias', { ...standard.value, referencedTokenId: standard.id }))).toBe('var(--standard)')
+    })
+
+    test('a reference with references off writes the resolved curve', () => {
+      const alias = easingToken('alias', { ...hold.value, referencedTokenId: hold.id })
+      expect(toCSS(alias, { ...testOptions, allowReferences: false })).toBe('steps(1, end)')
+    })
+
+    test('an alias to a token of another type writes the linear curve that the SDK resolved', () => {
+      const alias = easingToken('alias', { ...curve(0, 0, 1, 1), referencedTokenId: duration.id })
+      expect(toCSS(alias)).toBe('cubic-bezier(0, 0, 1, 1)')
     })
   })

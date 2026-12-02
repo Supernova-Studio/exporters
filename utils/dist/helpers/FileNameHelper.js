@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.FileNameHelper = void 0;
 const StringCase_1 = require("../enums/StringCase");
 const NamingHelper_1 = require("./NamingHelper");
+const EasingHelper_1 = require("./EasingHelper");
 class FileNameHelper {
     /**
      * Ensures a filename has the correct extension
@@ -74,6 +75,7 @@ class FileNameHelper {
             BorderWidth: "border-width",
             BorderRadius: "border-radius",
             Duration: "duration",
+            [EasingHelper_1.EASING_TOKEN_TYPE]: "easing",
             ZIndex: "z-index",
             Shadow: "shadow",
             Border: "border",

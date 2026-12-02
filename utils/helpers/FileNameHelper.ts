@@ -1,6 +1,7 @@
 import { TokenType } from "@supernovaio/sdk-exporters"
 import { StringCase } from "../enums/StringCase"
 import { NamingHelper } from "./NamingHelper"
+import { EASING_TOKEN_TYPE } from "./EasingHelper"
 
 export class FileNameHelper {
   /**
@@ -81,6 +82,7 @@ export class FileNameHelper {
       BorderWidth: "border-width",
       BorderRadius: "border-radius",
       Duration: "duration",
+      [EASING_TOKEN_TYPE]: "easing",
       ZIndex: "z-index",
       Shadow: "shadow",
       Border: "border",

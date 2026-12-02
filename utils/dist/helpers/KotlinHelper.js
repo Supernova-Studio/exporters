@@ -4,6 +4,7 @@ exports.KotlinHelper = exports.ImportCollector = exports.ImportFlag = void 0;
 const sdk_exporters_1 = require("@supernovaio/sdk-exporters");
 const ColorHelper_1 = require("./ColorHelper");
 const TokenHelper_1 = require("./TokenHelper");
+const EasingHelper_1 = require("./EasingHelper");
 const GeneralHelper_1 = require("./GeneralHelper");
 const NamingHelper_1 = require("./NamingHelper");
 const StringCase_1 = require("../enums/StringCase");
@@ -28,7 +29,9 @@ var ImportFlag;
     ImportFlag[ImportFlag["FontWeight"] = 13] = "FontWeight";
     ImportFlag[ImportFlag["TextDecoration"] = 14] = "TextDecoration";
     ImportFlag[ImportFlag["TextStyle"] = 15] = "TextStyle";
-    ImportFlag[ImportFlag["R"] = 16] = "R";
+    ImportFlag[ImportFlag["CubicBezierEasing"] = 16] = "CubicBezierEasing";
+    ImportFlag[ImportFlag["Easing"] = 17] = "Easing";
+    ImportFlag[ImportFlag["R"] = 18] = "R";
 })(ImportFlag || (exports.ImportFlag = ImportFlag = {}));
 /** Collect flags while generating literals, turn into imports at the end */
 class ImportCollector {
@@ -84,6 +87,10 @@ class ImportCollector {
             importList.push("import androidx.compose.ui.text.style.TextDecoration");
         if (this.importFlags.has(ImportFlag.TextStyle))
             importList.push("import androidx.compose.ui.text.TextStyle");
+        if (this.importFlags.has(ImportFlag.CubicBezierEasing))
+            importList.push("import androidx.compose.animation.core.CubicBezierEasing");
+        if (this.importFlags.has(ImportFlag.Easing))
+            importList.push("import androidx.compose.animation.core.Easing");
         return importList.sort();
     }
 }
@@ -156,6 +163,9 @@ class KotlinHelper {
                 break;
             case sdk_exporters_1.TokenType.typography:
                 value = this.typographyTokenValueToKotlin(token.value, allTokens, options, importCollector);
+                break;
+            case EasingHelper_1.EASING_TOKEN_TYPE:
+                value = this.easingTokenValueToKotlin(token.value, allTokens, options, importCollector);
                 break;
             default:
                 throw new sdk_exporters_1.UnreachableCaseError(token.tokenType, "Unsupported token type for transformation:");
@@ -264,6 +274,19 @@ class KotlinHelper {
         const offsetY = ColorHelper_1.ColorHelper.roundToDecimals(value.y, options.decimals);
         const blur = ColorHelper_1.ColorHelper.roundToDecimals(value.radius, options.decimals);
         return `Shadow(color = ${colorLit}, offset = Offset(${offsetX}f, ${offsetY}f), blurRadius = ${blur}f)`;
+    }
+    static easingTokenValueToKotlin(easing, allTokens, options, importCollector) {
+        const output = (0, EasingHelper_1.easingOutput)(easing, allTokens, options.allowReferences);
+        switch (output.type) {
+            case "Reference":
+                return options.tokenToVariableRef(output.token);
+            case "CubicBezier":
+                importCollector.use(ImportFlag.CubicBezierEasing);
+                return `CubicBezierEasing(${output.x1}f, ${output.y1}f, ${output.x2}f, ${output.y2}f)`;
+            case "Hold":
+                importCollector.use(ImportFlag.Easing);
+                return "Easing { fraction -> if (fraction < 1f) 0f else 1f }";
+        }
     }
     static dimensionTokenValueToKotlin(dimension, allTokens, options, importCollector) {
         const reference = (0, TokenHelper_1.sureOptionalReference)(dimension.referencedTokenId, allTokens, options.allowReferences);
