@@ -9,6 +9,10 @@ Easing tokens export to `easing.ts`: a curve as `'cubic-bezier(0.42, 0, 0.58, 1)
 
 With Generate empty style files on, an empty `easing.ts` is written too, like the files of other token types with no tokens.
 
+### 🐞 Fixed
+
+A token that references an alias in the same file is now declared after that alias. A chain of aliases listed out of order wrote the alias first, and the file threw "Cannot access before initialization" when it loaded.
+
 ## 2.4.1 - 2026-11-30
 
 ### 🐞 Fixed

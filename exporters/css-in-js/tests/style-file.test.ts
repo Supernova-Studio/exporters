@@ -6,6 +6,7 @@ import {
   tokenGroups,
   allTokens,
   colorPrimary,
+  easingAlias,
   tokensWithDarkApplied,
   tokensWithDarkShadowOnlyApplied,
   darkTheme,
@@ -215,6 +216,18 @@ describe("styleOutputFile — Easing", () => {
     setConfig({ useReferences: false })
     const content = styleOutputFile(EASING_TOKEN_TYPE, allTokens, tokenGroups)!.content
     expect(content).toContain("const easingAlias = 'cubic-bezier(0.42, 0, 0.58, 1)';")
+  })
+
+  test("Base file: an alias to an alias listed before it is declared after it", () => {
+    const chain = {
+      ...easingAlias,
+      id: "e-chain",
+      idInVersion: "e-chain",
+      name: "Chain",
+      value: { ...easingAlias.value, referencedTokenId: "e-alias" },
+    }
+    const content = styleOutputFile(EASING_TOKEN_TYPE, [chain, ...allTokens], tokenGroups)!.content
+    expect(content.indexOf("const easingAlias =")).toBeLessThan(content.indexOf("const easingChain = easingAlias;"))
   })
 
   test("Themed file: each overridden token has the theme's own value", () => {

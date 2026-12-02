@@ -249,9 +249,6 @@ export const typographyHeadingDark = makeTypography("ty-heading", "Heading", {
   textCase: { value: TextCase.upper, referencedTokenId: "tc-upper" } as any,
 })
 
-/**
- * Easing tokens. darkTheme flips Standard to Hold and Hold to a curve, and points Alias at Back.
- */
 export const easingStandard = makeEasing("e-standard", "Standard", curveValue(0.42, 0, 0.58, 1))
 export const easingStandardDark = makeEasing("e-standard", "Standard", holdValue)
 export const easingBack = makeEasing("e-back", "Back", curveValue(0.6000000001, -0.28, 0.735, 0.045))

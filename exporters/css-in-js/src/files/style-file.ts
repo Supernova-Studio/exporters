@@ -80,11 +80,21 @@ export function styleOutputFile(
   // - Tokens with direct values come first
   // - Tokens that reference other tokens come after
   // This prevents reference errors where a token tries to use another token that hasn't been declared yet
-  const sortedForDeclarations = [...tokensOfType].sort((a, b) => {
+  const valuesFirst = [...tokensOfType].sort((a, b) => {
     const aHasRef = !!(a as any)?.value?.referencedTokenId
     const bHasRef = !!(b as any)?.value?.referencedTokenId
     return aHasRef === bHasRef ? 0 : aHasRef ? 1 : -1
   })
+  // An alias to an alias in this file is declared after its target
+  const tokensOfTypeById = new Map(tokensOfType.map((token) => [token.id, token]))
+  const sortedForDeclarations: Array<Token> = []
+  const declare = (token: Token) => {
+    if (sortedForDeclarations.includes(token)) return
+    const target = tokensOfTypeById.get((token as any)?.value?.referencedTokenId)
+    if (target) declare(target)
+    sortedForDeclarations.push(token)
+  }
+  valuesFirst.forEach(declare)
 
   // IDs of tokens declared as `const`s in this file — same-type refs to these
   // can use the bare identifier instead of importing from another module
