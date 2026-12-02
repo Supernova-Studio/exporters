@@ -467,7 +467,7 @@ describe("Easing classes", () => {
     expect(computedValue(css, ".tw\\:ease-fast-alias", "transition-timing-function")).toBe("cubic-bezier(0, 0, 1, 1)")
   })
 
-  test("a root token named Ease in replaces Tailwind's ease-in", async () => {
+  test('a root token named "Ease in" replaces Tailwind\'s ease-in', async () => {
     const css = await singleFileCss(["ease-in"])
     expect(computedValue(css, ".ease-in", "transition-timing-function", false)).toBe("cubic-bezier(0.1, 0.2, 0.3, 0.4)")
   })
