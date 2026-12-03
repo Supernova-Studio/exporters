@@ -6,40 +6,13 @@
 
 import { Supernova, PulsarContext, RemoteVersionIdentifier, AnyOutputFile, TokenType, Token, TokenGroup, TokenTheme, OutputTextFile } from "@supernovaio/sdk-exporters"
 import { ExporterConfiguration, ThemeExportStyle, FileStructure } from "../config"
-import { styleOutputFile, generateStyleFiles, indexOutputFile, resetOutputFile } from "./files/tailwind-file"
+import { styleOutputFile, generateStyleFiles, indexOutputFile, resetOutputFile, shouldDisableDefaultTailwindConfiguration } from "./files/tailwind-file"
 import { ThemeHelper, WriteTokenPropStore } from "@supernovaio/export-utils"
 import { tokenVariableName, isAllowedTokenType, isThemeDirectiveSelector } from "./content/token"
 import { variableToTailwindClassName } from "./utils/tailwind-class"
 
 /** Exporter configuration from the resolved default configuration and user overrides */
 export const exportConfiguration = Pulsar.exportConfig<ExporterConfiguration>()
-
-/**
- * Checks if any Tailwind styles are disabled in the configuration
- * This function centralizes the check for disabled styles to improve code maintainability
- * 
- * @returns boolean indicating if any styles are disabled
- */
-function shouldDisableDefaultTailwindConfiguration(): boolean {
-    return exportConfiguration.disableAllDefaults || 
-           exportConfiguration.disableAnimateDefaults || 
-           exportConfiguration.disableBlurDefaults || 
-           exportConfiguration.disableBorderRadiusDefaults || 
-           exportConfiguration.disableBreakpointDefaults || 
-           exportConfiguration.disableColorDefaults || 
-           exportConfiguration.disableContainerDefaults || 
-           exportConfiguration.disableDropShadowDefaults || 
-           exportConfiguration.disableEaseDefaults || 
-           exportConfiguration.disableFontDefaults || 
-           exportConfiguration.disableFontWeightDefaults || 
-           exportConfiguration.disableInsetDefaults || 
-           exportConfiguration.disableLeadingDefaults || 
-           exportConfiguration.disablePerspectiveDefaults || 
-           exportConfiguration.disableShadowDefaults || 
-           exportConfiguration.disableSpacingDefaults || 
-           exportConfiguration.disableTextDefaults || 
-           exportConfiguration.disableTrackingDefaults;
-}
 
 /**
  * Filters out null values from an array of output files

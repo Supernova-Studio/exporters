@@ -124,7 +124,7 @@ function generateDebugInfo(themePath: string = '', tokenCount: number, tokenType
  * 
  * @returns boolean indicating if any styles are disabled
  */
-function shouldDisableDefaultTailwindConfiguration(): boolean {
+export function shouldDisableDefaultTailwindConfiguration(): boolean {
     return exportConfiguration.disableAllDefaults || 
            exportConfiguration.disableAnimateDefaults || 
            exportConfiguration.disableBlurDefaults || 

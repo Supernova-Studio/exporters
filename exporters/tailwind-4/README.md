@@ -91,7 +91,7 @@ Easing tokens export as `--ease-*` theme variables, such as `--ease-motion-fast:
 <button class="transition-colors duration-(--duration-fast) ease-motion-fast">Save</button>
 ```
 
-A token whose variable becomes `--ease-in`, `--ease-out`, `--ease-in-out` or `--ease-linear`, such as "Ease in" at the Easing root, replaces Tailwind's own class of that name. To remove Tailwind's other easing classes, turn on **disableEaseDefaults**.
+A token whose variable becomes `--ease-in`, `--ease-out`, `--ease-in-out` or `--ease-linear`, such as "Ease in" at the Easing root, replaces Tailwind's own class of that name. To remove Tailwind's own `ease-in`, `ease-out` and `ease-in-out`, turn on **disableEaseDefaults**.
 
 With **globalPrefix** set to `tw`, write `tw:ease-motion-fast`. With the `:root` selector, Tailwind does not build `ease-motion-fast`, so write `ease-(--ease-motion-fast)`.
 
@@ -165,7 +165,7 @@ Here is a list of all the configuration options this exporter provides:
 - **disableColorDefaults:** When enabled, resets all color token values to initial state.
 - **disableContainerDefaults:** When enabled, resets all container token values to initial state.
 - **disableDropShadowDefaults:** When enabled, resets all drop shadow token values to initial state.
-- **disableEaseDefaults:** When enabled, resets all easing token values to initial state.
+- **disableEaseDefaults:** When enabled, removes Tailwind's default `ease-in`, `ease-out` and `ease-in-out` values. Your Easing tokens stay.
 - **disableFontDefaults:** When enabled, resets all font family token values to initial state.
 - **disableFontWeightDefaults:** When enabled, resets all font weight token values to initial state.
 - **disableInsetDefaults:** When enabled, resets all inset token values to initial state.

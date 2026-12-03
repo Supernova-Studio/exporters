@@ -27,7 +27,7 @@ afterEach(() => {
   Object.assign(mockConfig, mockDefaults)
 })
 
-const { styleOutputFile, generateStyleFiles, indexOutputFile } =
+const { styleOutputFile, generateStyleFiles, indexOutputFile, resetOutputFile } =
   require("../src/files/tailwind-file") as typeof import("../src/files/tailwind-file")
 
 const tokenTypes = [
@@ -486,6 +486,14 @@ describe("Easing classes", () => {
     expect(computedValue(css, ".ease-fast", "transition-timing-function", false)).toBe(
       "cubic-bezier(0.25, 0.1, 0.25, 1)"
     )
+  })
+
+  test("separate files: Disable easing styles writes the Easing reset into reset.css, which the index imports", () => {
+    mockConfig.fileStructure = "separateByType"
+    mockConfig.generateIndexFile = true
+    mockConfig.disableEaseDefaults = true
+    expect(resetOutputFile()!.content).toContain("--ease-*: initial;")
+    expect(indexOutputFile(baseTokens, [darkTheme])!.content).toContain("./reset.css")
   })
 
   test("separate files: Easing tokens go to tailwind.easing.css, which the index imports", () => {

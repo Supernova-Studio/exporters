@@ -97,7 +97,7 @@ export type ExporterConfiguration = {
   disableContainerDefaults: boolean
   /** When enabled, resets all drop shadow token values to initial state before applying new values */
   disableDropShadowDefaults: boolean
-  /** When enabled, resets all easing token values to initial state before applying new values */
+  /** When enabled, removes Tailwind's default ease-in, ease-out and ease-in-out values */
   disableEaseDefaults: boolean
   /** When enabled, resets all font family token values to initial state before applying new values */
   disableFontDefaults: boolean
