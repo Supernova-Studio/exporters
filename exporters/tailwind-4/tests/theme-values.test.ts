@@ -488,6 +488,26 @@ describe("Easing classes", () => {
     )
   })
 
+  test("with the :root selector, Disable easing styles still removes Tailwind's ease-out", async () => {
+    mockConfig.cssSelector = ":root"
+    mockConfig.disableEaseDefaults = true
+    const css = await singleFileCss(["ease-out"])
+    expect(css).not.toContain(".ease-out")
+  })
+
+  test("separate files with the :root selector: reset.css puts the reset in @theme", () => {
+    mockConfig.cssSelector = ":root"
+    mockConfig.fileStructure = "separateByType"
+    mockConfig.disableEaseDefaults = true
+    expect(resetOutputFile()!.content).toMatch(/^@theme \{[^}]*--ease-\*: initial;/m)
+  })
+
+  test("a theme file writes no reset", () => {
+    mockConfig.disableEaseDefaults = true
+    const dark = styleOutputFile(darkTokens, tokenGroups, themedShadowIds, "dark", [darkTheme])!.content
+    expect(dark).not.toContain("initial;")
+  })
+
   test("separate files: Disable easing styles writes the Easing reset into reset.css, which the index imports", () => {
     mockConfig.fileStructure = "separateByType"
     mockConfig.generateIndexFile = true

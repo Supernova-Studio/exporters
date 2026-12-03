@@ -7,7 +7,7 @@ import { FileHelper, ThemeHelper, GeneralHelper, CSSHelper } from "@supernovaio/
 import { AnyToken, ColorToken, OutputTextFile, Token, TokenGroup, TokenType, TokenTheme } from "@supernovaio/sdk-exporters"
 import { exportConfiguration } from ".."
 import { FileStructure } from "../../config"
-import { convertedToken, isAllowedTokenType, generateChannelVariable, shadowValueVariable, TokenVariableOptions } from "../content/token"
+import { convertedToken, isAllowedTokenType, generateChannelVariable, shadowValueVariable, TokenVariableOptions, isThemeDirectiveSelector } from "../content/token"
 import { generateTypographyClass } from "../content/typography"
 import { DEFAULT_CONFIG_FILE_NAMES } from "../constants/defaults"
 
@@ -342,8 +342,11 @@ export function styleOutputFile(tokens: Array<Token>, tokenGroups: Array<TokenGr
     // Generate CSS variables
     let cssVariables = ''
     // Include reset rules in the main file if not using separate per type structure
-    if (exportConfiguration.fileStructure !== FileStructure.SeparateByType) {
-        cssVariables += generateResetRules(selector)
+    if (exportConfiguration.fileStructure !== FileStructure.SeparateByType && !isThemeFile) {
+        const resetRules = generateResetRules(selector)
+        // Tailwind reads a reset only inside @theme, so another selector gets its own @theme block
+        if (isThemeDirectiveSelector()) cssVariables += resetRules
+        else if (resetRules) content += `@theme {${resetRules}}\n\n`
     }
     // Channel variables go before the token variables
     cssVariables += channelVariables(colorTokensNeedingChannels, mappedTokens, tokenGroups, isThemeFile)
@@ -511,7 +514,8 @@ export function resetOutputFile(): OutputTextFile | null {
     const resetRules = generateResetRules(exportConfiguration.cssSelector)
     
     if (resetRules) {
-        content += `${exportConfiguration.cssSelector} {\n${resetRules}}\n`
+        const resetSelector = isThemeDirectiveSelector() ? exportConfiguration.cssSelector : '@theme'
+        content += `${resetSelector} {\n${resetRules}}\n`
     }
 
     // Add disclaimer if enabled
