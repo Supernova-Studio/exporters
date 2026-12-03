@@ -5,6 +5,7 @@ const sdk_exporters_1 = require("@supernovaio/sdk-exporters");
 const ColorFormat_1 = require("../enums/ColorFormat");
 const TokenHelper_1 = require("./TokenHelper");
 const ColorHelper_1 = require("./ColorHelper");
+const EasingHelper_1 = require("./EasingHelper");
 /** A utility class to help with transformation of tokens and Supernova token-like values to various formats */
 class CSSHelper {
     /**
@@ -147,6 +148,9 @@ class CSSHelper {
             case sdk_exporters_1.TokenType.typography:
                 cssValue = this.typographyTokenValueToCSS(token.value, allTokens, options);
                 break;
+            case EasingHelper_1.EASING_TOKEN_TYPE:
+                cssValue = this.easingTokenValueToCSS(token.value, allTokens, options);
+                break;
             default:
                 throw new sdk_exporters_1.UnreachableCaseError(token.tokenType, 'Unsupported token type for transformation to CSS:');
         }
@@ -166,6 +170,17 @@ class CSSHelper {
             return this.colorWithOwnOpacity(color, source, opacityToken, options);
         }
         return ColorHelper_1.ColorHelper.formattedColorOrVariableName(color, allTokens, options);
+    }
+    static easingTokenValueToCSS(easing, allTokens, options) {
+        const output = (0, EasingHelper_1.easingOutput)(easing, allTokens, options.allowReferences);
+        switch (output.type) {
+            case "Reference":
+                return options.tokenToVariableRef(output.token);
+            case "CubicBezier":
+                return `cubic-bezier(${output.x1}, ${output.y1}, ${output.x2}, ${output.y2})`;
+            case "Hold":
+                return "steps(1, end)";
+        }
     }
     static borderTokenValueToCSS(border, allTokens, options) {
         const reference = (0, TokenHelper_1.sureOptionalReference)(border.referencedTokenId, allTokens, options.allowReferences);

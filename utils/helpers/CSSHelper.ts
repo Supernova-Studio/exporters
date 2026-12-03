@@ -34,6 +34,7 @@ import {
   import { ColorFormat } from '../enums/ColorFormat'
   import { normalizeTextWeight, sureOptionalReference } from "./TokenHelper"
   import { ColorHelper } from './ColorHelper'
+  import { EASING_TOKEN_TYPE, EasingToken, EasingTokenValue, easingOutput } from "./EasingHelper"
 
   export type TokenToCSSOptions = {
   /** Whether to allow references to other tokens */
@@ -226,6 +227,9 @@ export class CSSHelper {
         case TokenType.typography:
           cssValue = this.typographyTokenValueToCSS((token as TypographyToken).value, allTokens, options)
           break
+        case EASING_TOKEN_TYPE:
+          cssValue = this.easingTokenValueToCSS((token as EasingToken).value, allTokens, options)
+          break
         default:
           throw new UnreachableCaseError(token.tokenType, 'Unsupported token type for transformation to CSS:')
       }
@@ -252,6 +256,22 @@ export class CSSHelper {
         return this.colorWithOwnOpacity(color, source, opacityToken, options)
       }
       return ColorHelper.formattedColorOrVariableName(color, allTokens, options)
+    }
+
+    static easingTokenValueToCSS(
+      easing: EasingTokenValue,
+      allTokens: Map<string, Token>,
+      options: TokenToCSSOptions
+    ): string {
+      const output = easingOutput(easing, allTokens, options.allowReferences)
+      switch (output.type) {
+        case "Reference":
+          return options.tokenToVariableRef(output.token)
+        case "CubicBezier":
+          return `cubic-bezier(${output.x1}, ${output.y1}, ${output.x2}, ${output.y2})`
+        case "Hold":
+          return "steps(1, end)"
+      }
     }
 
     static borderTokenValueToCSS(

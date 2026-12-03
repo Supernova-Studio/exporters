@@ -1,6 +1,7 @@
 import { BorderPosition, BorderStyle, TextCase, TextDecoration, Token, TokenType, Unit } from '@supernovaio/sdk-exporters';
 import { AnyDimensionTokenValue, AnyOptionTokenValue, AnyStringTokenValue, BlurTokenValue, BorderTokenValue, ColorTokenValue, GradientTokenValue, ShadowTokenValue, TypographyTokenValue } from '@supernovaio/sdk-exporters';
 import { ColorFormat } from '../enums/ColorFormat';
+import { EasingTokenValue } from "./EasingHelper";
 export type TokenToCSSOptions = {
     /** Whether to allow references to other tokens */
     allowReferences: boolean;
@@ -41,6 +42,7 @@ export declare class CSSHelper {
     static colorTokenIdsNeedingChannels(tokens: Array<Token>, allowReferences: boolean): Set<string>;
     static tokenToCSS(token: Token, allTokens: Map<string, Token>, options: TokenToCSSOptions): string;
     static colorTokenValueToCSS(color: ColorTokenValue, allTokens: Map<string, Token>, options: TokenToCSSOptions): string;
+    static easingTokenValueToCSS(easing: EasingTokenValue, allTokens: Map<string, Token>, options: TokenToCSSOptions): string;
     static borderTokenValueToCSS(border: BorderTokenValue, allTokens: Map<string, Token>, options: TokenToCSSOptions): string;
     static gradientTokenValueToCSS(gradients: Array<GradientTokenValue>, allTokens: Map<string, Token>, options: TokenToCSSOptions): string;
     /** Converts gradient token value to css definition */

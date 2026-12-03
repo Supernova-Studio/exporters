@@ -1,6 +1,12 @@
 ### Jetpack Compose exporter release notes
 All the updates to this exporter are documented in this file.
 
+## 1.2.0 - 2026-12-02
+
+### 🚀 New
+- Easing tokens export to `EasingTokens.kt`, or to the single file. A curve exports as `CubicBezierEasing(0.42f, 0f, 0.58f, 1f)`, rounded to 3 decimals. Hold exports as `Easing { fraction -> if (fraction < 1f) 0f else 1f }`, which keeps the start value until the end. Easing tokens keep their references and theme values.
+- "Custom file names" and "Token prefixes" have an Easing entry, `EasingTokens.kt` and `easing` by default.
+
 ## 1.1.0 - 2026-11-25
 
 ### 🚀 New

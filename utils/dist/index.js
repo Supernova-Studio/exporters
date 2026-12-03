@@ -17,6 +17,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 __exportStar(require("./helpers/NamingHelper"), exports);
 __exportStar(require("./helpers/ColorHelper"), exports);
 __exportStar(require("./helpers/TokenHelper"), exports);
+__exportStar(require("./helpers/EasingHelper"), exports);
 __exportStar(require("./helpers/CSSHelper"), exports);
 __exportStar(require("./helpers/FileHelper"), exports);
 __exportStar(require("./helpers/ThemeHelper"), exports);

@@ -1,3 +1,4 @@
+import { EASING_TOKEN_TYPE } from "@supernovaio/export-utils"
 import { TokenType } from "@supernovaio/sdk-exporters"
 
 export const DEFAULT_TOKEN_TYPE_FILE_NAMES: Record<TokenType, string> = {
@@ -14,6 +15,7 @@ export const DEFAULT_TOKEN_TYPE_FILE_NAMES: Record<TokenType, string> = {
   BorderWidth: "BorderWidthTokens.kt",
   BorderRadius: "BorderRadiusTokens.kt",
   Duration: "DurationTokens.kt",
+  [EASING_TOKEN_TYPE]: "EasingTokens.kt",
   ZIndex: "ZIndexTokens.kt",
   Shadow: "ShadowTokens.kt",
   Border: "BorderTokens.kt",
@@ -42,6 +44,7 @@ export const DEFAULT_TOKEN_PREFIXES: Record<TokenType, string> = {
   BorderWidth: "borderWidth",
   BorderRadius: "borderRadius",
   Duration: "duration",
+  [EASING_TOKEN_TYPE]: "easing",
   ZIndex: "zIndex",
   Shadow: "shadow",
   Border: "border",

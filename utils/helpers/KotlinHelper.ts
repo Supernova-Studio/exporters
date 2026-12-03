@@ -29,6 +29,7 @@ import {
 } from "@supernovaio/sdk-exporters"
 import { ColorFormatOptions, ColorHelper } from "./ColorHelper"
 import { normalizeTextWeight, sureOptionalReference } from "./TokenHelper"
+import { EASING_TOKEN_TYPE, EasingToken, EasingTokenValue, easingOutput } from "./EasingHelper"
 import { GeneralHelper } from "./GeneralHelper"
 import { NamingHelper } from "./NamingHelper"
 import { StringCase } from "../enums/StringCase"
@@ -54,6 +55,8 @@ export enum ImportFlag {
   FontWeight,
   TextDecoration,
   TextStyle,
+  CubicBezierEasing,
+  Easing,
   R
 }
 
@@ -108,6 +111,10 @@ export class ImportCollector {
     if (this.importFlags.has(ImportFlag.TextDecoration))
       importList.push("import androidx.compose.ui.text.style.TextDecoration")
     if (this.importFlags.has(ImportFlag.TextStyle)) importList.push("import androidx.compose.ui.text.TextStyle")
+
+    if (this.importFlags.has(ImportFlag.CubicBezierEasing))
+      importList.push("import androidx.compose.animation.core.CubicBezierEasing")
+    if (this.importFlags.has(ImportFlag.Easing)) importList.push("import androidx.compose.animation.core.Easing")
 
     return importList.sort()
   }
@@ -209,6 +216,9 @@ export class KotlinHelper {
         break
       case TokenType.typography:
         value = this.typographyTokenValueToKotlin((token as TypographyToken).value, allTokens, options, importCollector)
+        break
+      case EASING_TOKEN_TYPE:
+        value = this.easingTokenValueToKotlin((token as EasingToken).value, allTokens, options, importCollector)
         break
       default:
         throw new UnreachableCaseError(token.tokenType, "Unsupported token type for transformation:")
@@ -385,6 +395,25 @@ export class KotlinHelper {
     const blur = ColorHelper.roundToDecimals(value.radius, options.decimals)
 
     return `Shadow(color = ${colorLit}, offset = Offset(${offsetX}f, ${offsetY}f), blurRadius = ${blur}f)`
+  }
+
+  static easingTokenValueToKotlin(
+    easing: EasingTokenValue,
+    allTokens: Map<string, Token>,
+    options: TokenToKotlinOptions,
+    importCollector: ImportCollector
+  ): string {
+    const output = easingOutput(easing, allTokens, options.allowReferences)
+    switch (output.type) {
+      case "Reference":
+        return options.tokenToVariableRef(output.token)
+      case "CubicBezier":
+        importCollector.use(ImportFlag.CubicBezierEasing)
+        return `CubicBezierEasing(${output.x1}f, ${output.y1}f, ${output.x2}f, ${output.y2}f)`
+      case "Hold":
+        importCollector.use(ImportFlag.Easing)
+        return "Easing { fraction -> if (fraction < 1f) 0f else 1f }"
+    }
   }
 
   static dimensionTokenValueToKotlin(

@@ -1,6 +1,5 @@
 import { DesignSystemCollection } from "@supernovaio/sdk-exporters/build/sdk-typescript/src/model/base/SDKDesignSystemCollection"
 import {
-  ColorFormat,
   GeneralHelper,
   ImportCollector,
   KotlinHelper,
@@ -82,7 +81,6 @@ export function tokenPropertyName(
 /** The options that every Kotlin writer call uses, so declaration order and output name the same references */
 function kotlinOptions(tokenToVariableRef: (refToken: Token) => string) {
   return {
-    colorFormat: ColorFormat.hex8,
     allowReferences: exportConfiguration.useReferences,
     decimals: 0,
     indent: exportConfiguration.indent,
