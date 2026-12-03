@@ -412,6 +412,17 @@
         }
     },
     {
+        "key": "disableEaseDefaults",
+        "type": "boolean",
+        "default": false,
+        "title": "Disable easing styles",
+        "description": "Remove all easing utilities, such as ease-in and ease-out, from the default Tailwind configuration.",
+        "category": "Disable default Tailwind configuration",
+        "dependsOn": {
+            "disableAllDefaults": false
+        }
+    },
+    {
         "key": "disableFontDefaults",
         "type": "boolean",
         "default": false,

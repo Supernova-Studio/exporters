@@ -479,6 +479,15 @@ describe("Easing classes", () => {
     )
   })
 
+  test("Disable easing styles removes Tailwind's ease-out and keeps the tokens' classes", async () => {
+    mockConfig.disableEaseDefaults = true
+    const css = await singleFileCss(["ease-out", "ease-fast"])
+    expect(css).not.toContain(".ease-out")
+    expect(computedValue(css, ".ease-fast", "transition-timing-function", false)).toBe(
+      "cubic-bezier(0.25, 0.1, 0.25, 1)"
+    )
+  })
+
   test("separate files: Easing tokens go to tailwind.easing.css, which the index imports", () => {
     mockConfig.fileStructure = "separateByType"
     mockConfig.generateIndexFile = true

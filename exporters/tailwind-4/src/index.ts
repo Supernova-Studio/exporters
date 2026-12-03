@@ -29,6 +29,7 @@ function shouldDisableDefaultTailwindConfiguration(): boolean {
            exportConfiguration.disableColorDefaults || 
            exportConfiguration.disableContainerDefaults || 
            exportConfiguration.disableDropShadowDefaults || 
+           exportConfiguration.disableEaseDefaults || 
            exportConfiguration.disableFontDefaults || 
            exportConfiguration.disableFontWeightDefaults || 
            exportConfiguration.disableInsetDefaults || 

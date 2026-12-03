@@ -133,6 +133,7 @@ function shouldDisableDefaultTailwindConfiguration(): boolean {
            exportConfiguration.disableColorDefaults || 
            exportConfiguration.disableContainerDefaults || 
            exportConfiguration.disableDropShadowDefaults || 
+           exportConfiguration.disableEaseDefaults || 
            exportConfiguration.disableFontDefaults || 
            exportConfiguration.disableFontWeightDefaults || 
            exportConfiguration.disableInsetDefaults || 
@@ -167,6 +168,7 @@ function generateResetRules(selector: string): string {
         if (exportConfiguration.disableColorDefaults) resetRules.push('--color-*: initial;')
         if (exportConfiguration.disableContainerDefaults) resetRules.push('--container-*: initial;')
         if (exportConfiguration.disableDropShadowDefaults) resetRules.push('--drop-shadow-*: initial;')
+        if (exportConfiguration.disableEaseDefaults) resetRules.push('--ease-*: initial;')
         if (exportConfiguration.disableFontDefaults) resetRules.push('--font-*: initial;')
         if (exportConfiguration.disableFontWeightDefaults) resetRules.push('--font-weight-*: initial;')
         if (exportConfiguration.disableInsetDefaults) resetRules.push('--inset-*: initial;')
