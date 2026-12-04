@@ -416,7 +416,7 @@
         "type": "boolean",
         "default": false,
         "title": "Disable easing styles",
-        "description": "Remove the ease-in, ease-out and ease-in-out utilities from the default Tailwind configuration.",
+        "description": "Remove the ease-in, ease-out and ease-in-out utilities from the default Tailwind configuration. Takes effect with a single file and base values.",
         "category": "Disable default Tailwind configuration",
         "dependsOn": {
             "disableAllDefaults": false
