@@ -1,11 +1,12 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.CSSHelper = void 0;
+exports.CSSHelper = exports.HOLD_EASING_CSS = void 0;
 const sdk_exporters_1 = require("@supernovaio/sdk-exporters");
 const ColorFormat_1 = require("../enums/ColorFormat");
 const TokenHelper_1 = require("./TokenHelper");
 const ColorHelper_1 = require("./ColorHelper");
 const EasingHelper_1 = require("./EasingHelper");
+exports.HOLD_EASING_CSS = "steps(1, end)";
 /** A utility class to help with transformation of tokens and Supernova token-like values to various formats */
 class CSSHelper {
     /**
@@ -179,7 +180,7 @@ class CSSHelper {
             case "CubicBezier":
                 return `cubic-bezier(${output.x1}, ${output.y1}, ${output.x2}, ${output.y2})`;
             case "Hold":
-                return "steps(1, end)";
+                return exports.HOLD_EASING_CSS;
         }
     }
     static borderTokenValueToCSS(border, allTokens, options) {

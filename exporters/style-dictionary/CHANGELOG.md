@@ -1,6 +1,13 @@
 ### Style Dictionary Exporter
 All the updates to this exporter are documented in this file.
 
+## 2.8.0 - 2026-12-02
+
+### 🚀 New
+- Easing tokens export to `easing.json`, or to the single file, in the design tokens format: a curve is a `cubicBezier` array of 4 numbers, such as `[0.42, 0, 0.58, 1]`, rounded to 3 decimals. Hold exports as the string `steps(1, end)` with the type `easing`, its token prefix, since the format has no type for steps. A reference keeps the type of the value that it points to. Easing tokens keep their theme values.
+- With "Generate empty style files" on, a design system without Easing tokens also gets an empty `easing.json`, as it does for every other token type.
+- "Custom file names" and "Token prefixes" have an Easing entry, `easing.json` and `easing` by default.
+
 ## 2.7.1 - 2026-11-25
 
 ### 🐞 Fixed

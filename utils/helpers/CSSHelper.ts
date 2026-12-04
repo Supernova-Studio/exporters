@@ -36,6 +36,8 @@ import {
   import { ColorHelper } from './ColorHelper'
   import { EASING_TOKEN_TYPE, EasingToken, EasingTokenValue, easingOutput } from "./EasingHelper"
 
+  export const HOLD_EASING_CSS = "steps(1, end)"
+
   export type TokenToCSSOptions = {
   /** Whether to allow references to other tokens */
   allowReferences: boolean
@@ -270,7 +272,7 @@ export class CSSHelper {
         case "CubicBezier":
           return `cubic-bezier(${output.x1}, ${output.y1}, ${output.x2}, ${output.y2})`
         case "Hold":
-          return "steps(1, end)"
+          return HOLD_EASING_CSS
       }
     }
 

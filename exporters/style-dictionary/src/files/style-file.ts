@@ -1,4 +1,13 @@
-import { FileHelper, CSSHelper, GeneralHelper, ThemeHelper, FileNameHelper, StringCase } from "@supernovaio/export-utils"
+import {
+  FileHelper,
+  CSSHelper,
+  GeneralHelper,
+  ThemeHelper,
+  FileNameHelper,
+  StringCase,
+  EASING_TOKEN_TYPE,
+  EasingToken
+} from "@supernovaio/export-utils"
 import { OutputTextFile, Token, TokenGroup, TokenType } from "@supernovaio/sdk-exporters"
 import { DesignSystemCollection } from '@supernovaio/sdk-exporters/build/sdk-typescript/src/model/base/SDKDesignSystemCollection'
 import { exportConfiguration } from ".."
@@ -8,22 +17,19 @@ import { DEFAULT_STYLE_FILE_NAMES } from "../constants/defaults"
 import { createHierarchicalStructure, deepMerge, processTokenName } from "../utils/token-hierarchy"
 import { NamingHelper } from "@supernovaio/export-utils"
 import { ThemeExportStyle, TokenNameStructure } from "../../config"
+import { easingTokenValue } from "../utils/easing-value"
 
 /**
  * Creates a value object for a token, either as a simple value or themed values
  */
 function createTokenValue(
-  value: string,
+  { value, type }: { value: string | number[]; type: string },
   token: Token,
   theme?: TokenTheme
 ): any {
-  const baseValue = value.replace(/['"]/g, '')
   const description = token.description && exportConfiguration.showDescriptions 
     ? { description: token.description.trim() } 
     : {}
-  
-  // Get the token type, forcing a return value even when prefixes are disabled
-  const tokenType = getTokenPrefix(token.tokenType, true)
 
   // For nested themes style, create an object with theme-specific values
   if (exportConfiguration.exportThemesAs === ThemeExportStyle.NestedThemes) {
@@ -33,16 +39,16 @@ function createTokenValue(
     // This ensures base values only come from the base file
     if (!theme && exportConfiguration.exportBaseValues) {
       valueObject['base'] = {
-        value: baseValue,
-        type: tokenType
+        value,
+        type
       }
     }
 
     // Add themed value if theme is provided
     if (theme) {
       valueObject[ThemeHelper.getThemeIdentifier(theme, StringCase.kebabCase)] = {
-        value: baseValue,
-        type: tokenType
+        value,
+        type
       }
     }
 
@@ -55,8 +61,8 @@ function createTokenValue(
 
   // Default case - return simple value object with type
   return {
-    value: baseValue,
-    type: tokenType,
+    value,
+    type,
     ...description
   }
 }
@@ -120,75 +126,82 @@ function processTokensToObject(
     tokenObject._comment = exportConfiguration.disclaimer
   }
   
+  const tokenToVariableRef = (t: Token): string => {
+    // Build the reference path based on token structure configuration
+    const prefix = getTokenPrefix(t.tokenType)
+    const pathSegments = (t.tokenPath || [])
+      .filter(segment => segment && segment.trim().length > 0)
+      .map(segment => NamingHelper.codeSafeVariableName(segment, exportConfiguration.tokenNameStyle))
+
+    const tokenName = processTokenName(t, pathSegments)
+
+    let segments: string[] = []
+    if (prefix) {
+      segments.push(prefix)
+    }
+
+    // Handle different token name structure configurations
+    switch (exportConfiguration.tokenNameStructure) {
+      case TokenNameStructure.NameOnly:
+        segments.push(tokenName)
+        break
+        
+      case TokenNameStructure.CollectionPathAndName:
+        // Include collection name in the path if available
+        if (t.collectionId) {
+          const collection = collections.find(c => c.persistentId === t.collectionId)
+          if (collection) {
+            const collectionSegment = NamingHelper.codeSafeVariableName(collection.name, exportConfiguration.tokenNameStyle)
+            segments.push(collectionSegment)
+          }
+        }
+        segments.push(...pathSegments, tokenName)
+        break
+        
+      case TokenNameStructure.PathAndName:
+        segments.push(...pathSegments, tokenName)
+        break
+    }
+
+    // Add global prefix if configured
+    if (exportConfiguration.globalNamePrefix) {
+      segments.unshift(
+        NamingHelper.codeSafeVariableName(
+          exportConfiguration.globalNamePrefix, 
+          exportConfiguration.tokenNameStyle
+        )
+      )
+    }
+
+    return `{${segments.join('.')}}`
+  }
+
   // Process each token and build the hierarchical structure
   sortedTokens.forEach(token => {
-    // Generate the token's object key name based on configuration
     const name = tokenObjectKeyName(token, tokenGroups, true, collections)
 
-    // Convert token to CSS-compatible value, handling references and formatting
-    const value = CSSHelper.tokenToCSS(token, mappedTokens, {
-      allowReferences: exportConfiguration.useReferences,
-      decimals: exportConfiguration.colorPrecision,
-      colorFormat: exportConfiguration.colorFormat,
-      forceRemUnit: exportConfiguration.forceRemUnit,
-      remBase: exportConfiguration.remBase,
-      tokenToVariableRef: (t) => {
-        // Build the reference path based on token structure configuration
-        const prefix = getTokenPrefix(t.tokenType)
-        const pathSegments = (t.tokenPath || [])
-          .filter(segment => segment && segment.trim().length > 0)
-          .map(segment => NamingHelper.codeSafeVariableName(segment, exportConfiguration.tokenNameStyle))
-
-        const tokenName = processTokenName(t, pathSegments)
-
-        // Build segments array based on configuration
-        let segments: string[] = []
-        if (prefix) {
-          segments.push(prefix)
-        }
-
-        // Handle different token name structure configurations
-        switch (exportConfiguration.tokenNameStructure) {
-          case TokenNameStructure.NameOnly:
-            segments.push(tokenName)
-            break
-            
-          case TokenNameStructure.CollectionPathAndName:
-            // Include collection name in the path if available
-            if (t.collectionId) {
-              const collection = collections.find(c => c.persistentId === t.collectionId)
-              if (collection) {
-                const collectionSegment = NamingHelper.codeSafeVariableName(collection.name, exportConfiguration.tokenNameStyle)
-                segments.push(collectionSegment)
-              }
-            }
-            segments.push(...pathSegments, tokenName)
-            break
-            
-          case TokenNameStructure.PathAndName:
-            segments.push(...pathSegments, tokenName)
-            break
-        }
-
-        // Add global prefix if configured
-        if (exportConfiguration.globalNamePrefix) {
-          segments.unshift(
-            NamingHelper.codeSafeVariableName(
-              exportConfiguration.globalNamePrefix, 
-              exportConfiguration.tokenNameStyle
-            )
-          )
-        }
-
-        return `{${segments.join('.')}}`
-      }
-    })
+    const valueAndType =
+      token.tokenType === EASING_TOKEN_TYPE
+        ? easingTokenValue(token as EasingToken, mappedTokens, tokenToVariableRef)
+        : {
+            // Convert token to CSS-compatible value, handling references and formatting
+            value: CSSHelper.tokenToCSS(token, mappedTokens, {
+              allowReferences: exportConfiguration.useReferences,
+              decimals: exportConfiguration.colorPrecision,
+              colorFormat: exportConfiguration.colorFormat,
+              forceRemUnit: exportConfiguration.forceRemUnit,
+              remBase: exportConfiguration.remBase,
+              tokenToVariableRef
+            }).replace(/['"]/g, ""),
+            // Get the token type, forcing a return value even when prefixes are disabled
+            type: getTokenPrefix(token.tokenType, true)
+          }
 
     // Create the hierarchical object structure for this token
     const hierarchicalObject = createHierarchicalStructure(
       token.tokenPath || [],
       token.name,
-      createTokenValue(value, token, theme),
+      createTokenValue(valueAndType, token, theme),
       token,
       collections
     )
