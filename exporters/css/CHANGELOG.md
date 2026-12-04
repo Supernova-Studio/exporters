@@ -4,7 +4,7 @@ All the updates to this exporter are documented in this file.
 ## 3.9.0 - 2026-12-04
 
 ### ✨ Added
-- Easing tokens export as `--easing-…` variables in `easing.css`. A curve is written as `cubic-bezier(0.42, 0, 0.58, 1)`, with its 4 numbers rounded to 3 decimals and no preset name, and Hold as `steps(1, end)`. An Easing token that references another Easing token is written as `var(--easing-…)` when references are on, and each theme writes its own value. Pipelines with custom file names or type prefixes get `easing.css` and `easing` for Easing.
+- Easing tokens export as `--easing-…` variables in `easing.css`. A curve is written as `cubic-bezier(0.42, 0, 0.58, 1)`, with its 4 numbers rounded to 3 decimals and no preset name, and Hold as `steps(1, end)`. An Easing token that references another Easing token is written as `var(--easing-…)` when references are on, and each theme writes its own value. A pipeline that saved its own file names or type prefixes before this version uses `easing.css` and `easing` for Easing.
 
 ## 3.8.1 - 2026-11-30
 
