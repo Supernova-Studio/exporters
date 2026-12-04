@@ -502,10 +502,44 @@ describe("Easing classes", () => {
     expect(resetOutputFile()!.content).toMatch(/^@theme \{[^}]*--ease-\*: initial;/m)
   })
 
-  test("a theme file writes no reset", () => {
+  test("a theme file writes no reset when the base file holds it", () => {
     mockConfig.disableEaseDefaults = true
     const dark = styleOutputFile(darkTokens, tokenGroups, themedShadowIds, "dark", [darkTheme])!.content
     expect(dark).not.toContain("initial;")
+  })
+
+  test("without base values, the theme file puts the reset in @theme", () => {
+    mockConfig.exportBaseValues = false
+    mockConfig.disableEaseDefaults = true
+    const dark = styleOutputFile(darkTokens, tokenGroups, themedShadowIds, "dark", [darkTheme])!.content
+    expect(dark).toMatch(/^@theme \{[^}]*--ease-\*: initial;/m)
+  })
+
+  test("separate files: through the index, Disable easing styles removes Tailwind's ease-out and keeps the tokens' classes", async () => {
+    mockConfig.fileStructure = "separateByType"
+    mockConfig.generateIndexFile = true
+    mockConfig.disableEaseDefaults = true
+    const files = new Map(
+      [...generateStyleFiles(baseTokens, tokenGroups, new Set()), resetOutputFile()!].map((file) => [
+        file.name,
+        file.content
+      ])
+    )
+    const compiler = await compile(indexOutputFile(baseTokens)!.content, {
+      loadStylesheet: async (id: string, dir: string) => ({
+        path: id,
+        base: dir,
+        content:
+          id === "tailwindcss"
+            ? readFileSync(require.resolve("tailwindcss/index.css"), "utf8")
+            : files.get(id.split("/").pop()!)!
+      })
+    })
+    const css = compiler.build(["ease-out", "ease-fast"])
+    expect(css).not.toContain(".ease-out")
+    expect(computedValue(css, ".ease-fast", "transition-timing-function", false)).toBe(
+      "cubic-bezier(0.25, 0.1, 0.25, 1)"
+    )
   })
 
   test("separate files: Disable easing styles writes the Easing reset into reset.css, which the index imports", () => {

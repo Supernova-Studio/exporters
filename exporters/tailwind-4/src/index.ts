@@ -6,7 +6,7 @@
 
 import { Supernova, PulsarContext, RemoteVersionIdentifier, AnyOutputFile, TokenType, Token, TokenGroup, TokenTheme, OutputTextFile } from "@supernovaio/sdk-exporters"
 import { ExporterConfiguration, ThemeExportStyle, FileStructure } from "../config"
-import { styleOutputFile, generateStyleFiles, indexOutputFile, resetOutputFile, shouldDisableDefaultTailwindConfiguration } from "./files/tailwind-file"
+import { styleOutputFile, generateStyleFiles, indexOutputFile, resetOutputFile } from "./files/tailwind-file"
 import { ThemeHelper, WriteTokenPropStore } from "@supernovaio/export-utils"
 import { tokenVariableName, isAllowedTokenType, isThemeDirectiveSelector } from "./content/token"
 import { variableToTailwindClassName } from "./utils/tailwind-class"
@@ -239,7 +239,7 @@ Pulsar.export(async (sdk: Supernova, context: PulsarContext): Promise<Array<AnyO
     const styleFiles = exportConfiguration.exportBaseValues 
     ? generateStyleFiles(tokens, tokenGroups, themedShadowIds) 
     : []
-    const resetFile = exportConfiguration.fileStructure === FileStructure.SeparateByType && shouldDisableDefaultTailwindConfiguration() ? resetOutputFile() : null
+    const resetFile = resetOutputFile()
     const indexFile = indexOutputFile(tokens)
     return [...styleFiles, ...(resetFile ? [resetFile] : []), ...(indexFile ? [indexFile] : [])]
   }

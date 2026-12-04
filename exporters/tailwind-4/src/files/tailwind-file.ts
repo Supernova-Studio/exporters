@@ -119,12 +119,19 @@ function generateDebugInfo(themePath: string = '', tokenCount: number, tokenType
     return content
 }
 
+/** The Tailwind import, with the global prefix when one is set */
+function tailwindImport(): string {
+    return exportConfiguration.globalPrefix
+        ? `@import "tailwindcss" prefix(${exportConfiguration.globalPrefix});\n\n`
+        : '@import "tailwindcss";\n\n'
+}
+
 /**
  * Checks if any Tailwind styles are disabled in the configuration
  * 
  * @returns boolean indicating if any styles are disabled
  */
-export function shouldDisableDefaultTailwindConfiguration(): boolean {
+function shouldDisableDefaultTailwindConfiguration(): boolean {
     return exportConfiguration.disableAllDefaults || 
            exportConfiguration.disableAnimateDefaults || 
            exportConfiguration.disableBlurDefaults || 
@@ -341,11 +348,11 @@ export function styleOutputFile(tokens: Array<Token>, tokenGroups: Array<TokenGr
 
     // Generate CSS variables
     let cssVariables = ''
-    // Include reset rules in the main file if not using separate per type structure
-    if (exportConfiguration.fileStructure !== FileStructure.SeparateByType && !isThemeFile) {
+    // Include reset rules in the main file if not using separate per type structure, in theme files only when no base file is written
+    if (exportConfiguration.fileStructure !== FileStructure.SeparateByType && (!isThemeFile || !exportConfiguration.exportBaseValues)) {
         const resetRules = generateResetRules(selector)
         // Tailwind reads a reset only inside @theme, so another selector gets its own @theme block
-        if (isThemeDirectiveSelector()) cssVariables += resetRules
+        if (!isThemeFile && isThemeDirectiveSelector()) cssVariables += resetRules
         else if (resetRules) content += `@theme {${resetRules}}\n\n`
     }
     // Channel variables go before the token variables
@@ -425,11 +432,10 @@ export function generateStyleFiles(tokens: Array<Token>, tokenGroups: Array<Toke
         }
 
         // Start with Tailwind import with prefix if configured, but only for base file
+        // A later import puts back the defaults that reset.css removed, so with a reset only reset.css imports Tailwind
         let content = ''
-        if (!themePath) {
-            content = exportConfiguration.globalPrefix 
-                ? `@import "tailwindcss" prefix(${exportConfiguration.globalPrefix});\n\n`
-                : '@import "tailwindcss";\n\n'
+        if (!themePath && !shouldDisableDefaultTailwindConfiguration()) {
+            content = tailwindImport()
         }
 
         // Add debug information
@@ -499,7 +505,7 @@ export function resetOutputFile(): OutputTextFile | null {
         return null
     }
 
-    let content = ''
+    let content = tailwindImport()
 
     // Add debug information if enabled
     if (exportConfiguration.debug) {
