@@ -4,6 +4,7 @@ import { exportConfiguration } from ".."
 import { tokenObjectKeyName, resetTokenNameTracking } from "../content/token"
 import { TokenTheme } from "@supernovaio/sdk-exporters"
 import { DEFAULT_STYLE_FILE_NAMES } from "../constants/defaults"
+import { EXPORTED_TOKEN_TYPES } from "../constants/token-types"
 import { formatTokenValue } from "../utils/value-formatter"
 
 /** File name (without extension) for a given token type, honoring customizeStyleFileNames. */
@@ -80,7 +81,7 @@ export function styleOutputFile(
   // - Tokens with direct values come first
   // - Tokens that reference other tokens come after
   // This prevents reference errors where a token tries to use another token that hasn't been declared yet
-  const sortedForDeclarations = [...tokensOfType].sort((a, b) => {
+  const valuesFirst = [...tokensOfType].sort((a, b) => {
     const aHasRef = !!(a as any)?.value?.referencedTokenId
     const bHasRef = !!(b as any)?.value?.referencedTokenId
     return aHasRef === bHasRef ? 0 : aHasRef ? 1 : -1
@@ -89,6 +90,19 @@ export function styleOutputFile(
   // IDs of tokens declared as `const`s in this file — same-type refs to these
   // can use the bare identifier instead of importing from another module
   const localTokenIds = new Set(tokensOfType.map(t => t.id))
+
+  // An alias to an alias in this file is declared after its target
+  const visitedIds = new Set<string>()
+  const declareAfterTarget = (declared: Array<Token>, token: Token): Array<Token> => {
+    if (visitedIds.has(token.id)) return declared
+    visitedIds.add(token.id)
+    const target = mappedTokens.get((token as any)?.value?.referencedTokenId)
+    if (target && localTokenIds.has(target.id)) declareAfterTarget(declared, target)
+    declared.push(token)
+    return declared
+  }
+  const sortedForDeclarations = valuesFirst.reduce<Array<Token>>(declareAfterTarget, [])
+
   // Tokens that the theme overrides (only populated when generating themed files).
   const overriddenTokenIds = theme
     ? new Set(theme.overriddenTokens.map(o => o.id))
@@ -97,7 +111,7 @@ export function styleOutputFile(
   // Token types whose peer themed file will exist alongside this one
   const peerThemedTypes = new Set<TokenType>()
   if (themePath && theme) {
-    for (const t of Object.values(TokenType)) {
+    for (const t of EXPORTED_TOKEN_TYPES) {
       if (t !== type && selectTokensForFile(t, tokens, themePath, theme) !== null) {
         peerThemedTypes.add(t)
       }

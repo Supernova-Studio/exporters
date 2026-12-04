@@ -1,11 +1,12 @@
 import { describe, test, expect, beforeEach } from "@jest/globals"
 import { TokenType } from "@supernovaio/sdk-exporters"
-import { StringCase, ColorFormat, RepeatedWordsMode } from "@supernovaio/export-utils"
+import { StringCase, ColorFormat, RepeatedWordsMode, EASING_TOKEN_TYPE } from "@supernovaio/export-utils"
 import { ThemeExportStyle, TokenSortOrder, ExporterConfiguration } from "../config"
 import {
   tokenGroups,
   allTokens,
   colorPrimary,
+  easingAlias,
   tokensWithDarkApplied,
   tokensWithDarkShadowOnlyApplied,
   darkTheme,
@@ -195,5 +196,65 @@ describe("styleOutputFile — bucket dispatch for themed files", () => {
     const file = styleOutputFile(TokenType.color, [...allTokens, primary40], tokenGroups)
     expect(file!.content).toContain("const colorPrimary40 = 'rgba(255, 255, 255, 0.4)';")
     expect(file!.content).not.toContain("${")
+  })
+})
+
+describe("styleOutputFile — Easing", () => {
+  beforeEach(() => {
+    setConfig({})
+  })
+
+  test("Base file: a curve and Hold are CSS strings, an alias is a reference", () => {
+    const content = styleOutputFile(EASING_TOKEN_TYPE, allTokens, tokenGroups)!.content
+    expect(content).toContain("const easingStandard = 'cubic-bezier(0.42, 0, 0.58, 1)';")
+    expect(content).toContain("const easingBack = 'cubic-bezier(0.6, -0.28, 0.735, 0.045)';")
+    expect(content).toContain("const easingHold = 'steps(1, end)';")
+    expect(content).toContain("const easingAlias = easingStandard;")
+  })
+
+  test("Base file with references off: an alias is the resolved curve", () => {
+    setConfig({ useReferences: false })
+    const content = styleOutputFile(EASING_TOKEN_TYPE, allTokens, tokenGroups)!.content
+    expect(content).toContain("const easingAlias = 'cubic-bezier(0.42, 0, 0.58, 1)';")
+  })
+
+  test("Base file: an alias listed before the alias it references is declared after that alias", () => {
+    const chain = {
+      ...easingAlias,
+      id: "e-chain",
+      idInVersion: "e-chain",
+      name: "Chain",
+      value: { ...easingAlias.value, referencedTokenId: "e-alias" },
+    }
+    const content = styleOutputFile(EASING_TOKEN_TYPE, [chain, ...allTokens], tokenGroups)!.content
+    expect(content).toContain("const easingAlias = easingStandard;")
+    expect(content).toContain("const easingChain = easingAlias;")
+    expect(content.indexOf("const easingAlias =")).toBeLessThan(content.indexOf("const easingChain = easingAlias;"))
+  })
+
+  test("Base file: two aliases that reference each other still write a file, which throws on load", () => {
+    const alias = (id: string, targetId: string) => ({
+      ...easingAlias,
+      id,
+      idInVersion: id,
+      name: id,
+      value: { ...easingAlias.value, referencedTokenId: targetId },
+    })
+    const [a, b] = [alias("e-a", "e-b"), alias("e-b", "e-a")]
+    expect(styleOutputFile(EASING_TOKEN_TYPE, [a, b], tokenGroups)).not.toBeNull()
+  })
+
+  test("Themed file: each overridden token has the theme's own value", () => {
+    setConfig({ exportOnlyThemedTokens: true, exportBaseValues: true })
+    const content = generate(EASING_TOKEN_TYPE)!
+    expect(content).toContain("const easingStandard = 'steps(1, end)';")
+    expect(content).toContain("const easingHold = 'cubic-bezier(0.4, 0, 0.2, 1)';")
+  })
+
+  test("Themed file: an alias to a token that the theme does not override imports the base file", () => {
+    setConfig({ exportOnlyThemedTokens: true, exportBaseValues: true })
+    const content = generate(EASING_TOKEN_TYPE)!
+    expect(content).toContain('import { EasingTokens as BaseEasingTokens } from "../base/easing";')
+    expect(content).toContain("const easingAlias = BaseEasingTokens.easingBack;")
   })
 })

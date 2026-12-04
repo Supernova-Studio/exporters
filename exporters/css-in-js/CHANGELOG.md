@@ -1,6 +1,18 @@
 ### CSS in JS Exporter Release Notes
 All the updates to this exporter are documented in this file.
 
+## 2.5.0 - 2026-12-02
+
+### 🚀 New
+
+Easing tokens export to `easing.ts`: a curve as `'cubic-bezier(0.42, 0, 0.58, 1)'` and Hold as `'steps(1, end)'`, with references to other Easing tokens and each theme's own values. Style file names and Token prefixes get an Easing entry (`easing.ts`, `easing`).
+
+With Generate empty style files on, an empty `easing.ts` is written too, like the files of other token types with no tokens.
+
+### 🐞 Fixed
+
+An alias that points to another alias in the same file is now declared after the alias that it points to. When a chain of aliases was listed out of order, the exporter declared an alias before the alias that it points to, and the file threw "Cannot access before initialization" when it loaded.
+
 ## 2.4.1 - 2026-11-30
 
 ### 🐞 Fixed
