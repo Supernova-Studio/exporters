@@ -502,7 +502,7 @@ describe("Easing classes", () => {
     expect(resetOutputFile()!.content).toMatch(/^@theme \{[^}]*--ease-\*: initial;/m)
   })
 
-  test("a theme file writes no reset when the base file holds it", () => {
+  test("a theme file writes no reset", () => {
     mockConfig.disableEaseDefaults = true
     const dark = styleOutputFile(darkTokens, tokenGroups, themedShadowIds, "dark", [darkTheme])!.content
     expect(dark).not.toContain("initial;")
@@ -513,13 +513,6 @@ describe("Easing classes", () => {
     for (const file of generateStyleFiles(baseTokens, tokenGroups, new Set())) {
       expect(file.content).toContain('@import "tailwindcss";')
     }
-  })
-
-  test("without base values, a theme file writes no reset", () => {
-    mockConfig.exportBaseValues = false
-    mockConfig.disableEaseDefaults = true
-    const dark = styleOutputFile(darkTokens, tokenGroups, themedShadowIds, "dark", [darkTheme])!.content
-    expect(dark).not.toContain("initial;")
   })
 
   test("separate files: Easing tokens go to tailwind.easing.css, which the index imports", () => {

@@ -15,7 +15,7 @@ This exporter package takes your design system tokens and converts them to Tailw
 - **Customizable formatting:** Can be configured to generate each token using various formatting options.
 - **Comment support:** Can include descriptions for each token as code comments, if provided. Can also provide a disclaimer at the top of each file to prevent people from tinkering with the generated code manually.
 - **File organization:** Can generate output in various ways, such as separate files for each token type, or a single configuration file.
-- **Reset rules:** Can generate reset rules to disable default Tailwind styles, either in a separate file or within the main CSS file.
+- **Reset rules:** Can generate reset rules to disable default Tailwind styles, within the main CSS file. With "Separate by type" they go to `reset.css`, where they do not take effect yet.
 - **Typography classes:** Can generate typography classes in @layer components using typography tokens.
 - **Debug information:** Can include debug information in the generated files to help with troubleshooting.
 
