@@ -7,7 +7,7 @@ import { deepMerge } from "./utils/token-hierarchy"
 /** Exporter configuration from the resolved default configuration and user overrides */
 export const exportConfiguration = Pulsar.exportConfig<ExporterConfiguration>()
 
-const TOKEN_TYPES = [...Object.values(TokenType), EASING_TOKEN_TYPE]
+const TOKEN_TYPES = [...new Set([...Object.values(TokenType), EASING_TOKEN_TYPE])]
 
 /**
  * Filters out null values from an array of output files
