@@ -20,6 +20,8 @@ export type EasingOutput =
   | { type: "CubicBezier"; x1: number; y1: number; x2: number; y2: number }
   | { type: "Hold" }
 
+export const HOLD_EASING_CSS = "steps(1, end)"
+
 export function easingOutput(
   value: EasingTokenValue,
   allTokens: Map<string, Token>,

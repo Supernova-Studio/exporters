@@ -1,11 +1,12 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.EASING_TOKEN_TYPE = void 0;
+exports.HOLD_EASING_CSS = exports.EASING_TOKEN_TYPE = void 0;
 exports.easingOutput = easingOutput;
 const ColorHelper_1 = require("./ColorHelper");
 const TokenHelper_1 = require("./TokenHelper");
 // TODO (FV, Seva): use TokenType.easing from @supernovaio/sdk-exporters once it is on SDK 2.7.0
 exports.EASING_TOKEN_TYPE = "Easing";
+exports.HOLD_EASING_CSS = "steps(1, end)";
 function easingOutput(value, allTokens, allowReferences) {
     const reference = (0, TokenHelper_1.sureOptionalReference)(value.referencedTokenId, allTokens, allowReferences);
     // An alias to a token of another type exports its own value, not a reference

@@ -179,7 +179,7 @@ class CSSHelper {
             case "CubicBezier":
                 return `cubic-bezier(${output.x1}, ${output.y1}, ${output.x2}, ${output.y2})`;
             case "Hold":
-                return "steps(1, end)";
+                return EasingHelper_1.HOLD_EASING_CSS;
         }
     }
     static borderTokenValueToCSS(border, allTokens, options) {

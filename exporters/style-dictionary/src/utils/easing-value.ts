@@ -1,4 +1,4 @@
-import { EasingToken, easingOutput } from "@supernovaio/export-utils"
+import { EasingToken, HOLD_EASING_CSS, easingOutput } from "@supernovaio/export-utils"
 import { Token } from "@supernovaio/sdk-exporters"
 import { exportConfiguration } from ".."
 import { getTokenPrefix } from "../content/token"
@@ -15,7 +15,7 @@ export function easingTokenValue(
     case "CubicBezier":
       return { value: [output.x1, output.y1, output.x2, output.y2], type }
     case "Hold":
-      return { value: "steps(1, end)", type }
+      return { value: HOLD_EASING_CSS, type }
     case "Reference":
       return { value: tokenToVariableRef(output.token), type }
     default:
