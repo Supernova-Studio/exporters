@@ -232,7 +232,7 @@ describe("styleOutputFile — Easing", () => {
     expect(content.indexOf("const easingAlias =")).toBeLessThan(content.indexOf("const easingChain = easingAlias;"))
   })
 
-  test("Base file: two aliases that reference each other do not stop the export", () => {
+  test("Base file: two aliases that reference each other still write a file, which throws on load", () => {
     const alias = (id: string, targetId: string) => ({
       ...easingAlias,
       id,
