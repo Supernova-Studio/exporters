@@ -203,6 +203,7 @@
             "Color": "tailwind.color.css",
             "Dimension": "tailwind.dimension.css",
             "Duration": "tailwind.duration.css",
+            "Easing": "tailwind.easing.css",
             "FontFamily": "tailwind.font-family.css",
             "FontSize": "tailwind.font-size.css",
             "FontWeight": "tailwind.font-weight.css",
@@ -237,6 +238,7 @@
                 "BorderWidth",
                 "BorderRadius",
                 "Duration",
+                "Easing",
                 "ZIndex",
                 "Shadow",
                 "Border",
@@ -404,6 +406,17 @@
         "default": false,
         "title": "Disable drop shadow styles",
         "description": "Remove all drop shadow utilities from the default Tailwind configuration.",
+        "category": "Disable default Tailwind configuration",
+        "dependsOn": {
+            "disableAllDefaults": false
+        }
+    },
+    {
+        "key": "disableEaseDefaults",
+        "type": "boolean",
+        "default": false,
+        "title": "Disable easing styles",
+        "description": "Remove the ease-in, ease-out and ease-in-out utilities from the default Tailwind configuration. Takes effect with a single file and base values.",
         "category": "Disable default Tailwind configuration",
         "dependsOn": {
             "disableAllDefaults": false

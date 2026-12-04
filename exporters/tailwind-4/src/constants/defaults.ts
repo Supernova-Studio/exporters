@@ -1,3 +1,4 @@
+import { EASING_TOKEN_TYPE } from "@supernovaio/export-utils"
 import { TokenType } from "@supernovaio/sdk-exporters"
 
 export const TAILWIND_TOKEN_PREFIXES: Record<TokenType, string> = {
@@ -14,6 +15,7 @@ export const TAILWIND_TOKEN_PREFIXES: Record<TokenType, string> = {
   BorderWidth: "border",
   BorderRadius: "radius",
   Duration: "duration",
+  [EASING_TOKEN_TYPE]: "ease",
   ZIndex: "z",
   Shadow: "shadow",
   Border: "border",
@@ -56,6 +58,7 @@ export const TAILWIND_ALLOWED_CUSTOMIZATION: TokenType[] = [
   TokenType.shadow,
   TokenType.opacity,
   TokenType.duration,
+  EASING_TOKEN_TYPE,
   TokenType.zIndex,
   TokenType.blur,
   TokenType.typography,
@@ -78,6 +81,7 @@ export const DEFAULT_CONFIG_FILE_NAMES: Record<TokenType, string> = {
   BorderWidth: "tailwind.border-width.css",
   BorderRadius: "tailwind.border-radius.css",
   Duration: "tailwind.duration.css",
+  [EASING_TOKEN_TYPE]: "tailwind.easing.css",
   ZIndex: "tailwind.z-index.css",
   Shadow: "tailwind.shadow.css",
   Border: "tailwind.border.css",

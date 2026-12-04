@@ -15,32 +15,6 @@ import { variableToTailwindClassName } from "./utils/tailwind-class"
 export const exportConfiguration = Pulsar.exportConfig<ExporterConfiguration>()
 
 /**
- * Checks if any Tailwind styles are disabled in the configuration
- * This function centralizes the check for disabled styles to improve code maintainability
- * 
- * @returns boolean indicating if any styles are disabled
- */
-function shouldDisableDefaultTailwindConfiguration(): boolean {
-    return exportConfiguration.disableAllDefaults || 
-           exportConfiguration.disableAnimateDefaults || 
-           exportConfiguration.disableBlurDefaults || 
-           exportConfiguration.disableBorderRadiusDefaults || 
-           exportConfiguration.disableBreakpointDefaults || 
-           exportConfiguration.disableColorDefaults || 
-           exportConfiguration.disableContainerDefaults || 
-           exportConfiguration.disableDropShadowDefaults || 
-           exportConfiguration.disableFontDefaults || 
-           exportConfiguration.disableFontWeightDefaults || 
-           exportConfiguration.disableInsetDefaults || 
-           exportConfiguration.disableLeadingDefaults || 
-           exportConfiguration.disablePerspectiveDefaults || 
-           exportConfiguration.disableShadowDefaults || 
-           exportConfiguration.disableSpacingDefaults || 
-           exportConfiguration.disableTextDefaults || 
-           exportConfiguration.disableTrackingDefaults;
-}
-
-/**
  * Filters out null values from an array of output files
  * This helper function ensures we only return valid output files
  * 
@@ -265,7 +239,7 @@ Pulsar.export(async (sdk: Supernova, context: PulsarContext): Promise<Array<AnyO
     const styleFiles = exportConfiguration.exportBaseValues 
     ? generateStyleFiles(tokens, tokenGroups, themedShadowIds) 
     : []
-    const resetFile = exportConfiguration.fileStructure === FileStructure.SeparateByType && shouldDisableDefaultTailwindConfiguration() ? resetOutputFile() : null
+    const resetFile = resetOutputFile()
     const indexFile = indexOutputFile(tokens)
     return [...styleFiles, ...(resetFile ? [resetFile] : []), ...(indexFile ? [indexFile] : [])]
   }

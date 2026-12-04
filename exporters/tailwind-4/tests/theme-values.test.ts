@@ -12,6 +12,7 @@ import {
   Unit
 } from "@supernovaio/sdk-exporters"
 import { compile } from "tailwindcss"
+import { EASING_TOKEN_TYPE } from "@supernovaio/export-utils"
 import config from "../config.json"
 
 const mockDefaults = Object.fromEntries(
@@ -26,7 +27,7 @@ afterEach(() => {
   Object.assign(mockConfig, mockDefaults)
 })
 
-const { styleOutputFile, generateStyleFiles, indexOutputFile } =
+const { styleOutputFile, generateStyleFiles, indexOutputFile, resetOutputFile } =
   require("../src/files/tailwind-file") as typeof import("../src/files/tailwind-file")
 
 const tokenTypes = [
@@ -35,7 +36,8 @@ const tokenTypes = [
   TokenType.typography,
   TokenType.fontFamily,
   TokenType.fontSize,
-  TokenType.textCase
+  TokenType.textCase,
+  EASING_TOKEN_TYPE
 ]
 const tokenGroups = tokenTypes.map(
   (type) =>
@@ -109,6 +111,22 @@ const typography = ({ id, fontSizeId, fontFamilyId }: { id: string; fontSizeId: 
     lineHeight: { measure: 1.5, unit: Unit.raw, referencedTokenId: null },
     referencedTokenId: null
   })
+const curve = ({
+  id,
+  x1,
+  y1,
+  x2,
+  y2,
+  referencedTokenId = null
+}: {
+  id: string
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+  referencedTokenId?: string | null
+}) => token(id, EASING_TOKEN_TYPE, { type: "CubicBezier", x1, y1, x2, y2, referencedTokenId })
+const hold = (id: string) => token(id, EASING_TOKEN_TYPE, { type: "Hold", referencedTokenId: null })
 
 const captionValue = (typography({ id: "caption", fontSizeId: "body-size", fontFamilyId: "body-font" }) as AnyToken)
   .value
@@ -136,7 +154,14 @@ const tokensWithDarkValues = {
     token("case-upper", TokenType.textCase, { value: TextCase.upper, referencedTokenId: null }),
     typography({ id: "body", fontSizeId: "body-size", fontFamilyId: "body-font" }),
     token("caption", TokenType.typography, { ...captionValue, lineHeight: null }),
-    token("label", TokenType.typography, captionValue)
+    token("label", TokenType.typography, captionValue),
+    curve({ id: "fast", x1: 0.25000001, y1: 0.1, x2: 0.25, y2: 1 }),
+    curve({ id: "back", x1: 0.68, y1: -0.55, x2: 0.265, y2: 1.55 }),
+    hold("hold"),
+    curve({ id: "fast-alias", x1: 0.25, y1: 0.1, x2: 0.25, y2: 1, referencedTokenId: "fast" }),
+    curve({ id: "snap", x1: 0.4, y1: 0, x2: 0.2, y2: 1 }),
+    curve({ id: "Ease in", x1: 0.1, y1: 0.2, x2: 0.3, y2: 0.4 }),
+    curve({ id: "Linear", x1: 0.2, y1: 0.3, x2: 0.4, y2: 0.5 })
   ],
   dark: {
     brand: brandDark,
@@ -148,7 +173,9 @@ const tokensWithDarkValues = {
       ...captionValue,
       lineHeight: { measure: 2, unit: Unit.raw, referencedTokenId: null }
     }),
-    label: token("label", TokenType.typography, { ...captionValue, lineHeight: null })
+    label: token("label", TokenType.typography, { ...captionValue, lineHeight: null }),
+    fast: curve({ id: "fast", x1: 0, y1: 0, x2: 1, y2: 1 }),
+    snap: hold("snap")
   } as Record<string, Token>
 }
 const baseTokens = tokensWithDarkValues.base
@@ -217,11 +244,14 @@ function resolve(value: string, scope: Scope): string {
 function computedValue(css: string, selector: string, property: string, isInDark = true): string {
   const root: Scope = { declarations: declarations(css, (s) => s.startsWith(":root")) }
   const element = isInDark ? { declarations: declarations(css, (s) => s === ".theme-dark"), parent: root } : root
-  const rule = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(([, selectorText]) => selectorText.trim() === selector)
+  const declarationPattern = new RegExp(`(?:^|;|\\s)${property}\\s*:\\s*([^;]+);`)
+  // Tailwind writes its own `.ease-linear` rule before the rule that uses `var(--ease-linear)`, and the later rule wins
+  const rule = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .reverse()
+    .find(([, selectorText, body]) => selectorText.trim() === selector && declarationPattern.test(body))
   expect(rule).toBeDefined()
   const ruleScope: Scope = { declarations: declarations(rule![0], () => true), parent: element }
-  const declaration = rule![2].match(new RegExp(`(?:^|;|\\s)${property}\\s*:\\s*([^;]+);`))
-  expect(declaration).not.toBeNull()
+  const declaration = rule![2].match(declarationPattern)
   return resolve(declaration![1].trim(), ruleScope)
 }
 
@@ -387,5 +417,114 @@ describe("Tailwind classes follow a token's theme value", () => {
     const content = styleOutputFile(merged, tokenGroups, new Set(), "themed", [firstTheme, secondTheme])!.content
     expect(content).toContain("--color-accent:")
     expect(content).toContain("--shadow-card-alias:")
+  })
+})
+
+describe("Easing classes", () => {
+  test("a curve, a Back curve and a Hold token apply their values", async () => {
+    const css = await singleFileCss(["ease-fast", "ease-back", "ease-hold"])
+    expect(computedValue(css, ".ease-fast", "transition-timing-function", false)).toBe(
+      "cubic-bezier(0.25, 0.1, 0.25, 1)"
+    )
+    expect(computedValue(css, ".ease-back", "transition-timing-function", false)).toBe(
+      "cubic-bezier(0.68, -0.55, 0.265, 1.55)"
+    )
+    expect(computedValue(css, ".ease-hold", "transition-timing-function", false)).toBe("steps(1, end)")
+  })
+
+  test("Dark changes one curve and flips another to Hold", async () => {
+    const css = await singleFileCss(["ease-fast", "ease-snap"])
+    expect(computedValue(css, ".ease-fast", "transition-timing-function")).toBe("cubic-bezier(0, 0, 1, 1)")
+    expect(computedValue(css, ".ease-snap", "transition-timing-function")).toBe("steps(1, end)")
+    expect(computedValue(css, ".ease-snap", "transition-timing-function", false)).toBe("cubic-bezier(0.4, 0, 0.2, 1)")
+  })
+
+  test("an alias stays a reference and follows its target in Dark", async () => {
+    const base = styleOutputFile(baseTokens, tokenGroups, new Set())!.content
+    expect(base).toContain("--ease-fast-alias: var(--ease-fast);")
+    const css = await singleFileCss(["ease-fast-alias"])
+    expect(computedValue(css, ".ease-fast-alias", "transition-timing-function", false)).toBe(
+      "cubic-bezier(0.25, 0.1, 0.25, 1)"
+    )
+    expect(computedValue(css, ".ease-fast-alias", "transition-timing-function")).toBe("cubic-bezier(0, 0, 1, 1)")
+  })
+
+  test("with references off, an alias holds the curve", () => {
+    mockConfig.useReferences = false
+    const base = styleOutputFile(baseTokens, tokenGroups, new Set())!.content
+    expect(base).toContain("--ease-fast-alias: cubic-bezier(0.25, 0.1, 0.25, 1);")
+  })
+
+  test("with a global prefix, an alias reads the prefixed variable and follows Dark", async () => {
+    mockConfig.globalPrefix = "tw"
+    expect(styleOutputFile(baseTokens, tokenGroups, new Set())!.content).toContain(
+      "--ease-fast-alias: var(--tw-ease-fast);"
+    )
+    const css = await singleFileCss(["tw:ease-fast-alias"])
+    expect(computedValue(css, ".tw\\:ease-fast-alias", "transition-timing-function", false)).toBe(
+      "cubic-bezier(0.25, 0.1, 0.25, 1)"
+    )
+    expect(computedValue(css, ".tw\\:ease-fast-alias", "transition-timing-function")).toBe("cubic-bezier(0, 0, 1, 1)")
+  })
+
+  test('a root token named "Ease in" replaces Tailwind\'s ease-in', async () => {
+    const css = await singleFileCss(["ease-in"])
+    expect(computedValue(css, ".ease-in", "transition-timing-function", false)).toBe("cubic-bezier(0.1, 0.2, 0.3, 0.4)")
+  })
+
+  test("a token named Linear wins over Tailwind's own ease-linear", async () => {
+    const css = await singleFileCss(["ease-linear"])
+    expect(computedValue(css, ".ease-linear", "transition-timing-function", false)).toBe(
+      "cubic-bezier(0.2, 0.3, 0.4, 0.5)"
+    )
+  })
+
+  test("Disable easing styles removes Tailwind's ease-out and keeps the tokens' classes", async () => {
+    mockConfig.disableEaseDefaults = true
+    const css = await singleFileCss(["ease-out", "ease-fast"])
+    expect(css).not.toContain(".ease-out")
+    expect(computedValue(css, ".ease-fast", "transition-timing-function", false)).toBe(
+      "cubic-bezier(0.25, 0.1, 0.25, 1)"
+    )
+  })
+
+  test("with the :root selector, Disable easing styles still removes Tailwind's ease-out", async () => {
+    mockConfig.cssSelector = ":root"
+    mockConfig.disableEaseDefaults = true
+    const css = await singleFileCss(["ease-out"])
+    expect(css).not.toContain(".ease-out")
+  })
+
+  test("separate files with the :root selector: reset.css puts the reset in @theme", () => {
+    mockConfig.cssSelector = ":root"
+    mockConfig.fileStructure = "separateByType"
+    mockConfig.disableEaseDefaults = true
+    expect(resetOutputFile()!.content).toMatch(/^@theme \{[^}]*--ease-\*: initial;/m)
+  })
+
+  test("a theme file writes no reset", () => {
+    mockConfig.disableEaseDefaults = true
+    const dark = styleOutputFile(darkTokens, tokenGroups, themedShadowIds, "dark", [darkTheme])!.content
+    expect(dark).not.toContain("initial;")
+  })
+
+  test("separate files: each base type file imports Tailwind", () => {
+    mockConfig.fileStructure = "separateByType"
+    for (const file of generateStyleFiles(baseTokens, tokenGroups, new Set())) {
+      expect(file.content).toContain('@import "tailwindcss";')
+    }
+  })
+
+  test("separate files: Easing tokens go to tailwind.easing.css, which the index imports", () => {
+    mockConfig.fileStructure = "separateByType"
+    mockConfig.generateIndexFile = true
+    expect(generateStyleFiles(baseTokens, tokenGroups, new Set()).map((file) => file.name)).toContain(
+      "tailwind.easing.css"
+    )
+    const darkFiles = generateStyleFiles(darkTokens, tokenGroups, new Set(), "dark", [darkTheme])
+    expect(darkFiles.map((file) => file.name)).toContain("tailwind.easing.css")
+    const index = indexOutputFile(baseTokens, [darkTheme])!.content
+    expect(index).toContain("./base/tailwind.easing.css")
+    expect(index).toContain("./dark/tailwind.easing.css")
   })
 })

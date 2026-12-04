@@ -15,7 +15,7 @@ This exporter package takes your design system tokens and converts them to Tailw
 - **Customizable formatting:** Can be configured to generate each token using various formatting options.
 - **Comment support:** Can include descriptions for each token as code comments, if provided. Can also provide a disclaimer at the top of each file to prevent people from tinkering with the generated code manually.
 - **File organization:** Can generate output in various ways, such as separate files for each token type, or a single configuration file.
-- **Reset rules:** Can generate reset rules to disable default Tailwind styles, either in a separate file or within the main CSS file.
+- **Reset rules:** Can generate reset rules that disable default Tailwind styles in the base file, `tailwind.css`. With "Separate by type" they go to `reset.css`, where they do not take effect yet.
 - **Typography classes:** Can generate typography classes in @layer components using typography tokens.
 - **Debug information:** Can include debug information in the generated files to help with troubleshooting.
 
@@ -83,6 +83,18 @@ With **globalPrefix** set to `tw` and the default `@theme` selector, Tailwind re
 
 With **writeClassnameToProperty** on, Duration tokens get this class in the Tailwind class property, such as `.duration-(--duration-fast)`. The class leaves out **globalPrefix**, so with a prefix, add it as shown above.
 
+## Using Easing Tokens
+
+Easing tokens export as `--ease-*` theme variables, such as `--ease-motion-fast: cubic-bezier(0.25, 0.1, 0.25, 1);`, or `steps(1, end)` for a Hold token. Tailwind's `ease-*` utilities read these variables, so the class `ease-motion-fast` applies the curve:
+
+```html
+<button class="transition-colors duration-(--duration-fast) ease-motion-fast">Save</button>
+```
+
+A token whose variable becomes `--ease-in`, `--ease-out`, `--ease-in-out` or `--ease-linear`, such as "Ease in" at the Easing root, replaces Tailwind's own class of that name. To remove Tailwind's own `ease-in`, `ease-out` and `ease-in-out`, turn on **disableEaseDefaults**.
+
+With **globalPrefix** set to `tw`, write `tw:ease-motion-fast`. With the `:root` selector, Tailwind does not build `ease-motion-fast`, so write `ease-(--ease-motion-fast)`.
+
 ## Using Themes
 
 Theme files override the same variables as the base file under the theme selector (`.theme-dark` by default), so a utility class such as `text-primary` or `shadow-card` shows the theme value on an element that matches the theme selector, or on any element inside one. Tokens that reference a themed token are written into the theme file too.
@@ -145,6 +157,8 @@ Here is a list of all the configuration options this exporter provides:
 - **exportBaseValues:** When enabled, base token values will be exported along with themes. Only the base file holds the typography classes, so when separate or merged theme files are exported with this option off, export the base values from another pipeline too.
 
 ### Reset Rules
+The reset takes effect with a single file, in the export that writes base values. With "Separate by type", each type file imports Tailwind again, which puts the defaults back.
+
 - **disableAllDefaults:** When enabled, removes all default Tailwind utilities by adding --*: initial; to reset group.
 - **disableAnimateDefaults:** When enabled, resets all animation token values to initial state.
 - **disableBlurDefaults:** When enabled, resets all blur token values to initial state.
@@ -153,6 +167,7 @@ Here is a list of all the configuration options this exporter provides:
 - **disableColorDefaults:** When enabled, resets all color token values to initial state.
 - **disableContainerDefaults:** When enabled, resets all container token values to initial state.
 - **disableDropShadowDefaults:** When enabled, resets all drop shadow token values to initial state.
+- **disableEaseDefaults:** When enabled, removes Tailwind's default `ease-in`, `ease-out` and `ease-in-out` values. Your Easing tokens stay.
 - **disableFontDefaults:** When enabled, resets all font family token values to initial state.
 - **disableFontWeightDefaults:** When enabled, resets all font weight token values to initial state.
 - **disableInsetDefaults:** When enabled, resets all inset token values to initial state.
