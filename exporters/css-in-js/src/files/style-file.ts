@@ -3,7 +3,8 @@ import { OutputTextFile, Token, TokenGroup, TokenType } from "@supernovaio/sdk-e
 import { exportConfiguration } from ".."
 import { tokenObjectKeyName, resetTokenNameTracking } from "../content/token"
 import { TokenTheme } from "@supernovaio/sdk-exporters"
-import { DEFAULT_STYLE_FILE_NAMES, EXPORTED_TOKEN_TYPES } from "../constants/defaults"
+import { DEFAULT_STYLE_FILE_NAMES } from "../constants/defaults"
+import { EXPORTED_TOKEN_TYPES } from "../constants/token-types"
 import { formatTokenValue } from "../utils/value-formatter"
 
 /** File name (without extension) for a given token type, honoring customizeStyleFileNames. */

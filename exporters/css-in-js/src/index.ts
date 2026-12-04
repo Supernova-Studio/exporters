@@ -6,7 +6,7 @@ import { typesOutputFile } from "./files/types-file"
 import { folderIndexOutputFile } from "./files/folder-index-file"
 import { StringCase, ThemeHelper, WriteTokenPropStore } from "@supernovaio/export-utils"
 import { tokenObjectKeyName } from "./content/token"
-import { EXPORTED_TOKEN_TYPES } from "./constants/defaults"
+import { EXPORTED_TOKEN_TYPES } from "./constants/token-types"
 
 /** Exporter configuration from the resolved default configuration and user overrides */
 export const exportConfiguration = Pulsar.exportConfig<ExporterConfiguration>()

@@ -1,7 +1,8 @@
 import { FileHelper, FileNameHelper, GeneralHelper, StringCase, ThemeHelper } from "@supernovaio/export-utils"
 import { OutputTextFile, Token, TokenTheme } from "@supernovaio/sdk-exporters"
 import { exportConfiguration } from ".."
-import { DEFAULT_STYLE_FILE_NAMES, EXPORTED_TOKEN_TYPES } from "../constants/defaults"
+import { DEFAULT_STYLE_FILE_NAMES } from "../constants/defaults"
+import { EXPORTED_TOKEN_TYPES } from "../constants/token-types"
 
 /**
  * Generates the root index.ts file that exports all themes and base tokens.
