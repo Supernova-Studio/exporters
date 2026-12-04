@@ -157,6 +157,8 @@ Here is a list of all the configuration options this exporter provides:
 - **exportBaseValues:** When enabled, base token values will be exported along with themes. Only the base file holds the typography classes, so when separate or merged theme files are exported with this option off, export the base values from another pipeline too.
 
 ### Reset Rules
+The reset takes effect with a single file, in the export that writes base values. With "Separate by type", each type file imports Tailwind again, which puts the defaults back.
+
 - **disableAllDefaults:** When enabled, removes all default Tailwind utilities by adding --*: initial; to reset group.
 - **disableAnimateDefaults:** When enabled, resets all animation token values to initial state.
 - **disableBlurDefaults:** When enabled, resets all blur token values to initial state.

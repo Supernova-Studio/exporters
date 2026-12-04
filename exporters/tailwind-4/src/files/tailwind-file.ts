@@ -326,12 +326,7 @@ export function styleOutputFile(tokens: Array<Token>, tokenGroups: Array<TokenGr
     const colorTokensNeedingChannels = CSSHelper.colorTokenIdsNeedingChannels(tokens.filter((token) => isAllowedTokenType(token.tokenType)), exportConfiguration.useReferences)
 
     // Start with Tailwind import with prefix if configured, but only for base file
-    let content = ''
-    if (!themePath) {
-        content = exportConfiguration.globalPrefix 
-            ? `@import "tailwindcss" prefix(${exportConfiguration.globalPrefix});\n\n`
-            : '@import "tailwindcss";\n\n'
-    }
+    let content = themePath ? '' : tailwindImport()
 
     // Add debug information
     content += generateDebugInfo(
@@ -348,11 +343,11 @@ export function styleOutputFile(tokens: Array<Token>, tokenGroups: Array<TokenGr
 
     // Generate CSS variables
     let cssVariables = ''
-    // Include reset rules in the main file if not using separate per type structure, in theme files only when no base file is written
-    if (exportConfiguration.fileStructure !== FileStructure.SeparateByType && (!isThemeFile || !exportConfiguration.exportBaseValues)) {
+    // Include reset rules in the main file if not using separate per type structure
+    if (exportConfiguration.fileStructure !== FileStructure.SeparateByType && !isThemeFile) {
         const resetRules = generateResetRules(selector)
         // Tailwind reads a reset only inside @theme, so another selector gets its own @theme block
-        if (!isThemeFile && isThemeDirectiveSelector()) cssVariables += resetRules
+        if (isThemeDirectiveSelector()) cssVariables += resetRules
         else if (resetRules) content += `@theme {${resetRules}}\n\n`
     }
     // Channel variables go before the token variables
@@ -432,11 +427,7 @@ export function generateStyleFiles(tokens: Array<Token>, tokenGroups: Array<Toke
         }
 
         // Start with Tailwind import with prefix if configured, but only for base file
-        // A later import puts back the defaults that reset.css removed, so with a reset only reset.css imports Tailwind
-        let content = ''
-        if (!themePath && !shouldDisableDefaultTailwindConfiguration()) {
-            content = tailwindImport()
-        }
+        let content = themePath ? '' : tailwindImport()
 
         // Add debug information
         content += generateDebugInfo(themePath, tokensOfType.length, [], type)
@@ -505,7 +496,7 @@ export function resetOutputFile(): OutputTextFile | null {
         return null
     }
 
-    let content = tailwindImport()
+    let content = ''
 
     // Add debug information if enabled
     if (exportConfiguration.debug) {

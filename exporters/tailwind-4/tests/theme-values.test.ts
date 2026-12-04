@@ -508,46 +508,18 @@ describe("Easing classes", () => {
     expect(dark).not.toContain("initial;")
   })
 
-  test("without base values, the theme file puts the reset in @theme", () => {
+  test("separate files: each base type file imports Tailwind", () => {
+    mockConfig.fileStructure = "separateByType"
+    for (const file of generateStyleFiles(baseTokens, tokenGroups, new Set())) {
+      expect(file.content).toContain('@import "tailwindcss";')
+    }
+  })
+
+  test("without base values, a theme file writes no reset", () => {
     mockConfig.exportBaseValues = false
     mockConfig.disableEaseDefaults = true
     const dark = styleOutputFile(darkTokens, tokenGroups, themedShadowIds, "dark", [darkTheme])!.content
-    expect(dark).toMatch(/^@theme \{[^}]*--ease-\*: initial;/m)
-  })
-
-  test("separate files: through the index, Disable easing styles removes Tailwind's ease-out and keeps the tokens' classes", async () => {
-    mockConfig.fileStructure = "separateByType"
-    mockConfig.generateIndexFile = true
-    mockConfig.disableEaseDefaults = true
-    const files = new Map(
-      [...generateStyleFiles(baseTokens, tokenGroups, new Set()), resetOutputFile()!].map((file) => [
-        file.name,
-        file.content
-      ])
-    )
-    const compiler = await compile(indexOutputFile(baseTokens)!.content, {
-      loadStylesheet: async (id: string, dir: string) => ({
-        path: id,
-        base: dir,
-        content:
-          id === "tailwindcss"
-            ? readFileSync(require.resolve("tailwindcss/index.css"), "utf8")
-            : files.get(id.split("/").pop()!)!
-      })
-    })
-    const css = compiler.build(["ease-out", "ease-fast"])
-    expect(css).not.toContain(".ease-out")
-    expect(computedValue(css, ".ease-fast", "transition-timing-function", false)).toBe(
-      "cubic-bezier(0.25, 0.1, 0.25, 1)"
-    )
-  })
-
-  test("separate files: Disable easing styles writes the Easing reset into reset.css, which the index imports", () => {
-    mockConfig.fileStructure = "separateByType"
-    mockConfig.generateIndexFile = true
-    mockConfig.disableEaseDefaults = true
-    expect(resetOutputFile()!.content).toContain("--ease-*: initial;")
-    expect(indexOutputFile(baseTokens, [darkTheme])!.content).toContain("./reset.css")
+    expect(dark).not.toContain("initial;")
   })
 
   test("separate files: Easing tokens go to tailwind.easing.css, which the index imports", () => {

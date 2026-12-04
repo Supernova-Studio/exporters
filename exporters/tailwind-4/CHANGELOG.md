@@ -4,10 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## [1.7.0] - 2026-12-02
 - Easing tokens are exported as `--ease-*` theme variables, so a class such as `ease-motion-fast` applies the curve: `cubic-bezier(0.25, 0.1, 0.25, 1)`, or `steps(1, end)` for Hold. A reference stays `var(--ease-…)`, and theme files override the value. A token whose variable becomes `--ease-in`, `--ease-out`, `--ease-in-out` or `--ease-linear`, such as "Ease in" at the Easing root, replaces Tailwind's own class of that name. The new "Disable easing styles" setting removes Tailwind's own `ease-in`, `ease-out` and `ease-in-out` classes. With "Separate by type", Easing tokens go to `tailwind.easing.css`, which `index.css` imports; if you import type files yourself, import this one too.
-- The "Disable … styles" settings now take effect in more setups:
-  - With a CSS selector other than `@theme`, such as `:root`, the reset goes into its own `@theme` block, where Tailwind reads it. With `:root` your tokens do not build classes, so the Tailwind classes that a setting removes, such as `bg-red-500` for colors, are not replaced.
-  - With "Separate by type", `reset.css` now holds the one `@import "tailwindcss"`, and the base type files no longer import Tailwind, because each of those imports put the defaults back. If you import the files yourself, import `reset.css` first.
-  - Without "Export base values", each theme file holds the reset. With base values, theme files no longer repeat it.
+- With a single file and a CSS selector other than `@theme`, such as `:root`, the "Disable … styles" settings now take effect: the reset goes into its own `@theme` block, where Tailwind reads it. With `:root` your tokens do not build classes, so the Tailwind classes that a setting removes, such as `bg-red-500` for colors, are not replaced. Theme files no longer repeat the reset.
 
 ## [1.6.1] - 2026-11-30
 - Colors in the HSL formats are written as `hsl(222, 84%, 52%)` and `hsla(222, 84%, 52%, 0.256)`. They were `hsl(222%, 84%, 52%)`, with a percent on the hue, which browsers do not accept, so the color did not show.
