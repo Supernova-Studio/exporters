@@ -34,7 +34,9 @@ import {
   import { ColorFormat } from '../enums/ColorFormat'
   import { normalizeTextWeight, sureOptionalReference } from "./TokenHelper"
   import { ColorHelper } from './ColorHelper'
-  import { EASING_TOKEN_TYPE, EasingToken, EasingTokenValue, HOLD_EASING_CSS, easingOutput } from "./EasingHelper"
+  import { EASING_TOKEN_TYPE, EasingToken, EasingTokenValue, easingOutput } from "./EasingHelper"
+
+  export const HOLD_EASING_CSS = "steps(1, end)"
 
   export type TokenToCSSOptions = {
   /** Whether to allow references to other tokens */

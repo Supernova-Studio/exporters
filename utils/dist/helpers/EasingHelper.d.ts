@@ -28,5 +28,4 @@ export type EasingOutput = {
 } | {
     type: "Hold";
 };
-export declare const HOLD_EASING_CSS = "steps(1, end)";
 export declare function easingOutput(value: EasingTokenValue, allTokens: Map<string, Token>, allowReferences: boolean): EasingOutput;

@@ -2,6 +2,7 @@ import { BorderPosition, BorderStyle, TextCase, TextDecoration, Token, TokenType
 import { AnyDimensionTokenValue, AnyOptionTokenValue, AnyStringTokenValue, BlurTokenValue, BorderTokenValue, ColorTokenValue, GradientTokenValue, ShadowTokenValue, TypographyTokenValue } from '@supernovaio/sdk-exporters';
 import { ColorFormat } from '../enums/ColorFormat';
 import { EasingTokenValue } from "./EasingHelper";
+export declare const HOLD_EASING_CSS = "steps(1, end)";
 export type TokenToCSSOptions = {
     /** Whether to allow references to other tokens */
     allowReferences: boolean;
