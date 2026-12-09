@@ -60,7 +60,6 @@ export function tokenKeySegments(token: Token): Array<string> {
   return [...(globalPrefix ? [codeSafe(globalPrefix)] : []), ...keyWithoutGlobalPrefix(token, uniqueNames.get(token.id)!)]
 }
 
-/** The tokens that are named in one pass: every token in a single file, otherwise the tokens of one type prefix */
 function namingGroup(token: Token): string {
   return exportConfiguration.fileStructure === FileStructure.SingleFile ? '' : typePrefixSegment(token)
 }
