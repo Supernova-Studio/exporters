@@ -14,9 +14,8 @@ import { exportConfiguration } from ".."
 import { tokenObjectKeyName, resetTokenNameTracking, getTokenPrefix } from "../content/token"
 import { TokenTheme } from "@supernovaio/sdk-exporters"
 import { DEFAULT_STYLE_FILE_NAMES } from "../constants/defaults"
-import { createHierarchicalStructure, deepMerge, processTokenName } from "../utils/token-hierarchy"
-import { NamingHelper } from "@supernovaio/export-utils"
-import { ThemeExportStyle, TokenNameStructure } from "../../config"
+import { createHierarchicalStructure, deepMerge, tokenKeySegments } from "../utils/token-hierarchy"
+import { ThemeExportStyle } from "../../config"
 import { easingTokenValue } from "../utils/easing-value"
 
 /**
@@ -67,6 +66,29 @@ function createTokenValue(
   }
 }
 
+/** The Style Dictionary value and type of a token, with references written by `tokenToVariableRef` */
+function tokenValueAndType(
+  token: Token,
+  mappedTokens: Map<string, Token>,
+  tokenToVariableRef: (token: Token) => string
+): { value: string | number[]; type: string } {
+  return token.tokenType === EASING_TOKEN_TYPE
+    ? easingTokenValue(token as EasingToken, mappedTokens, tokenToVariableRef)
+    : {
+        // Convert token to CSS-compatible value, handling references and formatting
+        value: CSSHelper.tokenToCSS(token, mappedTokens, {
+          allowReferences: exportConfiguration.useReferences,
+          decimals: exportConfiguration.colorPrecision,
+          colorFormat: exportConfiguration.colorFormat,
+          forceRemUnit: exportConfiguration.forceRemUnit,
+          remBase: exportConfiguration.remBase,
+          tokenToVariableRef
+        }).replace(/['"]/g, ""),
+        // Get the token type, forcing a return value even when prefixes are disabled
+        type: getTokenPrefix(token.tokenType, true)
+      }
+}
+
 /**
  * Core token processing function that handles the transformation of tokens into a structured object.
  * This function encapsulates the shared logic between single-file and separate-file outputs.
@@ -81,21 +103,36 @@ function createTokenValue(
  * - Formats values according to configuration
  * 
  * @param tokens - Array of tokens to process
+ * @param allTokens - All tokens of this output, for reference resolution
+ * @param baseTokens - All tokens before themes are applied, which give every token its key
  * @param tokenGroups - Array of token groups for maintaining hierarchy
  * @param theme - Optional theme configuration for themed tokens
  * @param collections - Array of design system collections for collection-based organization
- * @param allTokens - Optional array of all available tokens for reference resolution
  * @returns Structured object containing processed tokens, or null if no output should be generated
  */
-function processTokensToObject(
-  tokens: Array<Token>,
-  tokenGroups: Array<TokenGroup>,
-  theme?: TokenTheme,
-  collections: Array<DesignSystemCollection> = [],
-  allTokens?: Array<Token>
-): any | null {
+function processTokensToObject({
+  tokens,
+  allTokens,
+  baseTokens,
+  tokenGroups,
+  theme,
+  collections,
+}: {
+  tokens: Array<Token>
+  allTokens: Array<Token>
+  baseTokens: Array<Token>
+  tokenGroups: Array<TokenGroup>
+  theme?: TokenTheme
+  collections: Array<DesignSystemCollection>
+}): any | null {
+  const mappedBaseTokens = new Map(baseTokens.map((token) => [token.id, token]))
   // Clear any previously cached token names to ensure clean generation
-  resetTokenNameTracking()
+  resetTokenNameTracking(baseTokens, collections, (token, nameReference) => {
+    tokenValueAndType(token, mappedBaseTokens, (reference) => {
+      nameReference(reference)
+      return ''
+    })
+  })
 
   // Skip generating empty files unless explicitly configured to do so
   if (!exportConfiguration.generateEmptyFiles && tokens.length === 0) {
@@ -104,7 +141,7 @@ function processTokensToObject(
 
   // Create a lookup map for quick token reference resolution using all tokens
   // This ensures that references to tokens outside the current filtered set still work
-  const mappedTokens = new Map((allTokens || tokens).map((token) => [token.id, token]))
+  const mappedTokens = new Map(allTokens.map((token) => [token.id, token]))
 
   // Sort tokens if configured
   // This can make it easier to find tokens in the generated files
@@ -126,84 +163,16 @@ function processTokensToObject(
     tokenObject._comment = exportConfiguration.disclaimer
   }
   
-  const tokenToVariableRef = (t: Token): string => {
-    // Build the reference path based on token structure configuration
-    const prefix = getTokenPrefix(t.tokenType)
-    const pathSegments = (t.tokenPath || [])
-      .filter(segment => segment && segment.trim().length > 0)
-      .map(segment => NamingHelper.codeSafeVariableName(segment, exportConfiguration.tokenNameStyle))
-
-    const tokenName = processTokenName(t, pathSegments)
-
-    let segments: string[] = []
-    if (prefix) {
-      segments.push(prefix)
-    }
-
-    // Handle different token name structure configurations
-    switch (exportConfiguration.tokenNameStructure) {
-      case TokenNameStructure.NameOnly:
-        segments.push(tokenName)
-        break
-        
-      case TokenNameStructure.CollectionPathAndName:
-        // Include collection name in the path if available
-        if (t.collectionId) {
-          const collection = collections.find(c => c.persistentId === t.collectionId)
-          if (collection) {
-            const collectionSegment = NamingHelper.codeSafeVariableName(collection.name, exportConfiguration.tokenNameStyle)
-            segments.push(collectionSegment)
-          }
-        }
-        segments.push(...pathSegments, tokenName)
-        break
-        
-      case TokenNameStructure.PathAndName:
-        segments.push(...pathSegments, tokenName)
-        break
-    }
-
-    // Add global prefix if configured
-    if (exportConfiguration.globalNamePrefix) {
-      segments.unshift(
-        NamingHelper.codeSafeVariableName(
-          exportConfiguration.globalNamePrefix, 
-          exportConfiguration.tokenNameStyle
-        )
-      )
-    }
-
-    return `{${segments.join('.')}}`
-  }
+  const tokenToVariableRef = (t: Token): string => `{${tokenKeySegments(t).join('.')}}`
 
   // Process each token and build the hierarchical structure
   sortedTokens.forEach(token => {
     const name = tokenObjectKeyName(token, tokenGroups, true, collections)
 
-    const valueAndType =
-      token.tokenType === EASING_TOKEN_TYPE
-        ? easingTokenValue(token as EasingToken, mappedTokens, tokenToVariableRef)
-        : {
-            // Convert token to CSS-compatible value, handling references and formatting
-            value: CSSHelper.tokenToCSS(token, mappedTokens, {
-              allowReferences: exportConfiguration.useReferences,
-              decimals: exportConfiguration.colorPrecision,
-              colorFormat: exportConfiguration.colorFormat,
-              forceRemUnit: exportConfiguration.forceRemUnit,
-              remBase: exportConfiguration.remBase,
-              tokenToVariableRef
-            }).replace(/['"]/g, ""),
-            // Get the token type, forcing a return value even when prefixes are disabled
-            type: getTokenPrefix(token.tokenType, true)
-          }
-
     // Create the hierarchical object structure for this token
     const hierarchicalObject = createHierarchicalStructure(
-      token.tokenPath || [],
-      token.name,
-      createTokenValue(valueAndType, token, theme),
       token,
-      collections
+      createTokenValue(tokenValueAndType(token, mappedTokens, tokenToVariableRef), token, theme)
     )
 
     // Merge the token's object structure into the main object
@@ -226,20 +195,30 @@ function processTokensToObject(
  * 
  * @param type - The type of tokens to generate (Color, Typography, etc.)
  * @param tokens - Array of all tokens
+ * @param baseTokens - All tokens before themes are applied, which give every token its key
  * @param tokenGroups - Array of token groups for name generation
  * @param themePath - Path for themed tokens (empty for base tokens)
  * @param theme - Theme configuration when generating themed tokens
  * @param collections - Array of design system collections
  * @returns OutputTextFile with the generated content or null if no tokens exist
  */
-export function styleOutputFile(
-  type: TokenType,
-  tokens: Array<Token>,
-  tokenGroups: Array<TokenGroup>,
-  themePath: string = '',
-  theme?: TokenTheme,
-  collections: Array<DesignSystemCollection> = []
-): OutputTextFile | null {
+export function styleOutputFile({
+  type,
+  tokens,
+  baseTokens,
+  tokenGroups,
+  themePath = '',
+  theme,
+  collections,
+}: {
+  type: TokenType
+  tokens: Array<Token>
+  baseTokens: Array<Token>
+  tokenGroups: Array<TokenGroup>
+  themePath?: string
+  theme?: TokenTheme
+  collections: Array<DesignSystemCollection>
+}): OutputTextFile | null {
   // Skip generating base token files unless:
   // - Base values are explicitly enabled via exportBaseValues, or
   // - We're generating themed files (themePath is present), or
@@ -265,7 +244,14 @@ export function styleOutputFile(
 
   // Process tokens into a structured object
   // Pass the full tokens array for reference resolution
-  const tokenObject = processTokensToObject(tokensOfType, tokenGroups, theme, collections, tokens)
+  const tokenObject = processTokensToObject({
+    tokens: tokensOfType,
+    allTokens: tokens,
+    baseTokens,
+    tokenGroups,
+    theme,
+    collections,
+  })
   if (!tokenObject) {
     return null
   }
@@ -341,19 +327,28 @@ function generateTokenObject(tokens: Array<Token>, tokenGroups: Array<TokenGroup
  * - Nested themes: tokens.json (with all themes nested inside)
  * 
  * @param tokens - Array of all tokens
+ * @param baseTokens - All tokens before themes are applied, which give every token its key
  * @param tokenGroups - Array of token groups for hierarchy
  * @param themePath - Optional theme path for themed files
  * @param theme - Optional theme configuration
  * @param collections - Array of design system collections
  * @returns OutputTextFile with the combined content or null if no output should be generated
  */
-export function combinedStyleOutputFile(
-  tokens: Array<Token>,
-  tokenGroups: Array<TokenGroup>,
-  themePath: string = '',
-  theme?: TokenTheme,
-  collections: Array<DesignSystemCollection> = []
-): OutputTextFile | null {
+export function combinedStyleOutputFile({
+  tokens,
+  baseTokens,
+  tokenGroups,
+  themePath = '',
+  theme,
+  collections,
+}: {
+  tokens: Array<Token>
+  baseTokens: Array<Token>
+  tokenGroups: Array<TokenGroup>
+  themePath?: string
+  theme?: TokenTheme
+  collections: Array<DesignSystemCollection>
+}): OutputTextFile | null {
   // Skip generating base token files unless:
   // - Base values are explicitly enabled via exportBaseValues, or
   // - We're generating themed files (themePath is present), or
@@ -379,7 +374,14 @@ export function combinedStyleOutputFile(
 
   // Process all tokens into a single structured object
   // Pass the original tokens array for reference resolution
-  const tokenObject = processTokensToObject(tokens, tokenGroups, theme, collections, originalTokens)
+  const tokenObject = processTokensToObject({
+    tokens,
+    allTokens: originalTokens,
+    baseTokens,
+    tokenGroups,
+    theme,
+    collections,
+  })
   if (!tokenObject) {
     return null
   }
