@@ -183,7 +183,7 @@ describe("Token name only: tokens that share a name", () => {
     expect(values(exported)).toEqual(ticketKeys)
   })
 
-  test("a single combined file has the same keys as the easing file", () => {
+  test("the easing section of a single combined file has the same keys as the separate easing file", () => {
     useConfig({ fileStructure: FileStructure.SingleFile })
     const exported = bothSortOrders(() => singleFile(ticketTokens).easing)
     expect(values(exported)).toEqual(ticketKeys)
