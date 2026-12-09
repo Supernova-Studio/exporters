@@ -6,7 +6,7 @@ import { getTokenPrefix } from "../content/token"
 import { FileStructure, TokenNameStructure } from "../../config"
 
 /** Names the references of a token by computing its value, with `nameReference` called for each referenced token */
-export type NameReferences = (token: Token, nameReference: (reference: Token) => void) => void
+type NameReferences = (token: Token, nameReference: (reference: Token) => void) => void
 
 let namedTokens: Array<Token> = []
 let namedCollections: Array<DesignSystemCollection> = []

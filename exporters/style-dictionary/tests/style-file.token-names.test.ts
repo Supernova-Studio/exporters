@@ -39,11 +39,7 @@ jest.mock("../src/index", () => ({
   }
 }))
 
-const setConfig = (overrides: Partial<ExporterConfiguration>) => {
-  Object.assign(mockConfig, baseConfig, overrides)
-}
-
-const { styleOutputFile, combinedStyleOutputFile } =
+const { styleOutputFile, combinedStyleOutputFile, nameBaseTokens } =
   require("../src/files/style-file") as typeof import("../src/files/style-file")
 
 const collections = [
@@ -53,44 +49,29 @@ const collections = [
 
 type FileOptions = { baseTokens?: Array<Token>; themePath?: string; theme?: TokenTheme }
 
-const typeFile = (type: TokenType | typeof EASING_TOKEN_TYPE, tokens: Array<Token>, options: FileOptions = {}) =>
-  JSON.parse(
-    styleOutputFile({
-      type: type as TokenType,
-      tokens,
-      baseTokens: options.baseTokens ?? tokens,
-      tokenGroups: [],
-      themePath: options.themePath,
-      theme: options.theme,
-      collections
-    })!.content
+const typeFile = (type: TokenType | typeof EASING_TOKEN_TYPE, tokens: Array<Token>, options: FileOptions = {}) => {
+  nameBaseTokens(options.baseTokens ?? tokens, collections)
+  return JSON.parse(
+    styleOutputFile(type as TokenType, tokens, [], options.themePath, options.theme, collections)!.content
   )
+}
 
-const singleFile = (tokens: Array<Token>, options: FileOptions = {}) =>
-  JSON.parse(
-    combinedStyleOutputFile({
-      tokens,
-      baseTokens: options.baseTokens ?? tokens,
-      tokenGroups: [],
-      themePath: options.themePath,
-      theme: options.theme,
-      collections
-    })!.content
-  )
+const singleFile = (tokens: Array<Token>, options: FileOptions = {}) => {
+  nameBaseTokens(options.baseTokens ?? tokens, collections)
+  return JSON.parse(combinedStyleOutputFile(tokens, [], options.themePath, options.theme, collections)!.content)
+}
 
 const bothSortOrders = (exportFile: () => any) => {
-  setConfig({ ...currentOverrides, tokenSortOrder: TokenSortOrder.Default })
+  mockConfig.tokenSortOrder = TokenSortOrder.Default
   const byDefault = exportFile()
-  setConfig({ ...currentOverrides, tokenSortOrder: TokenSortOrder.Alphabetical })
+  mockConfig.tokenSortOrder = TokenSortOrder.Alphabetical
   const alphabetical = exportFile()
   expect(alphabetical).toEqual(byDefault)
   return byDefault
 }
 
-let currentOverrides: Partial<ExporterConfiguration> = {}
 const useConfig = (overrides: Partial<ExporterConfiguration>) => {
-  currentOverrides = overrides
-  setConfig(overrides)
+  Object.assign(mockConfig, baseConfig, overrides)
 }
 
 const token = <T extends Token>(
