@@ -183,7 +183,7 @@ describe("Token name only: tokens that share a name", () => {
     expect(values(exported)).toEqual(ticketKeys)
   })
 
-  test("a single combined file has the same keys", () => {
+  test("a single combined file has the same keys as the easing file", () => {
     useConfig({ fileStructure: FileStructure.SingleFile })
     const exported = bothSortOrders(() => singleFile(ticketTokens).easing)
     expect(values(exported)).toEqual(ticketKeys)
@@ -224,7 +224,7 @@ describe("Token name only: tokens that share a name", () => {
     })
   })
 
-  test("three tokens with one name and an alias to the second listed first", () => {
+  test("three tokens with one name: an alias to the second, listed first, keeps the second on the plain key", () => {
     const xs = ["a", "b", "c"].map((group, index) => easing(`x-${group}`, [group], "x", curve(index, 0, 1, 1)))
     const toB = easing("to-b", [], "to-b", easingAlias("x-b"))
     const exported = bothSortOrders(() => typeFile(EASING_TOKEN_TYPE, [toB, ...xs]).easing)
@@ -272,7 +272,7 @@ describe("Theme files use the keys of the base file", () => {
     tokens: ticketTokens.map((base) => (base.id === override.id ? override : base))
   })
 
-  test("only the _1 token is themed", () => {
+  test("only the token with the _1 key is themed", () => {
     const darkRemote = easing("remote-alias-to-preset", ["remote"], "alias-to-preset", easingAlias("ease-out"))
     const { theme, tokens } = darkWith(darkRemote)
     const themed = bothSortOrders(
@@ -281,7 +281,7 @@ describe("Theme files use the keys of the base file", () => {
     expect(values(themed)).toEqual({ "alias-to-preset_1": "{easing.ease-out}" })
   })
 
-  test("only the token without a suffix is themed", () => {
+  test("only the token with the plain key is themed", () => {
     const darkLocal = easing("local-alias-to-preset", ["local"], "alias-to-preset", easingAlias("ease-standard"))
     const { theme, tokens } = darkWith(darkLocal)
     const themed = bothSortOrders(
@@ -342,7 +342,7 @@ describe("References to another token type", () => {
     ["listed last", FileStructure.SeparateByType, [primaryA, primaryB, cardToB], "#010000", "{color.brand.primary_1}"],
     ["listed last", FileStructure.SingleFile, [primaryA, primaryB, cardToB], "#010000", "{color.brand.primary_1}"]
   ])(
-    "a shadow %s with %s uses the second of two colors brand/primary",
+    "a shadow %s with file structure %s points to the second of two colors brand/primary",
     (_, fileStructure, tokens, plainValue, reference) => {
       useConfig({ tokenNameStructure: TokenNameStructure.PathAndName, fileStructure })
       const exported = (type: TokenType) =>
@@ -408,7 +408,7 @@ describe("Tokens of different types with one path and name", () => {
   })
 
   test.each([FileStructure.SingleFile, FileStructure.SeparateByType])(
-    "with type prefixes off, %s gives the types one set of suffixes",
+    "with type prefixes off, file structure %s gives the types one set of suffixes",
     (fileStructure) => {
       useConfig({ tokenNameStructure: TokenNameStructure.PathAndName, useTokenTypePrefixes: false, fileStructure })
       const tokens = [heading, fontSize, lineHeight]

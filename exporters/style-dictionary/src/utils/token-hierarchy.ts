@@ -11,7 +11,7 @@ type NameReferences = (token: Token, nameReference: (reference: Token) => void) 
 let namedCollections: Array<DesignSystemCollection> = []
 const uniqueNames = new Map<string, string>()
 
-/** Names every token of this export, which every key and reference then reads */
+/** Names every token of this export. Every key and reference uses these names */
 export function nameTokens(
   baseTokens: Array<Token>,
   collections: Array<DesignSystemCollection>,
@@ -47,20 +47,20 @@ function typePrefixSegment(token: Token): string {
   return codeSafe(getTokenPrefix(token.tokenType))
 }
 
-/** The key without the global prefix: type prefix, collection, group path and `name` */
+/** The key segments after the global prefix: type prefix, collection, group path and `name` */
 function keyWithoutGlobalPrefix(token: Token, name: string): Array<string> {
   const prefix = typePrefixSegment(token)
   const collection = collectionName(token)
   return [...(prefix ? [prefix] : []), ...(collection ? [codeSafe(collection)] : []), ...pathSegments(token), name]
 }
 
-/** The segments of a token's key, which its reference joins with dots */
+/** The segments of a token's key. A reference to the token joins them with dots */
 export function tokenKeySegments(token: Token): Array<string> {
   const globalPrefix = exportConfiguration.globalNamePrefix
   return [...(globalPrefix ? [codeSafe(globalPrefix)] : []), ...keyWithoutGlobalPrefix(token, uniqueNames.get(token.id)!)]
 }
 
-/** The tokens that one 2.8.0 file named together: all tokens in a single file, else the tokens of one type prefix */
+/** The tokens that 2.8.0 named together: every token when all go in a single file, otherwise the tokens of one type prefix */
 function namingGroup(token: Token): string {
   return exportConfiguration.fileStructure === FileStructure.SingleFile ? '' : typePrefixSegment(token)
 }
@@ -91,7 +91,7 @@ function keyText(token: Token, name: string): string {
 }
 
 function nameGroup(tokens: Array<Token>, nameReferences: NameReferences): void {
-  // The token that each key showed in 2.8.0, which wrote one file per type unless all went in a single file
+  // The token that each key held in 2.8.0. 2.8.0 wrote one file per type, unless all tokens went in a single file
   const files = exportConfiguration.fileStructure === FileStructure.SingleFile
     ? [tokens]
     : [...new Set(tokens.map((token) => token.tokenType))].map((type) => tokens.filter((token) => token.tokenType === type))

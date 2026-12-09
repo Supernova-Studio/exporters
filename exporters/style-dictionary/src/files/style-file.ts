@@ -89,7 +89,7 @@ function tokenValueAndType(
       }
 }
 
-/** Gives every token its key before any file is written: the tokens before themes are applied, with the references that each one's value names */
+/** Gives every token its key before any file is written, from the base tokens and the references in their values */
 export function nameBaseTokens(baseTokens: Array<Token>, collections: Array<DesignSystemCollection>): void {
   const mappedBaseTokens = new Map(baseTokens.map((token) => [token.id, token]))
   nameTokens(baseTokens, collections, (token, nameReference) => {
