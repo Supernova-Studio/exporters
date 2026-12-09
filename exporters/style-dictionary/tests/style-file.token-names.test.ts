@@ -56,9 +56,9 @@ const typeFile = (type: TokenType | typeof EASING_TOKEN_TYPE, tokens: Array<Toke
   )
 }
 
-const singleFile = (tokens: Array<Token>, options: FileOptions = {}) => {
-  nameBaseTokens(options.baseTokens ?? tokens, collections)
-  return JSON.parse(combinedStyleOutputFile(tokens, [], options.themePath, options.theme, collections)!.content)
+const singleFile = (tokens: Array<Token>) => {
+  nameBaseTokens(tokens, collections)
+  return JSON.parse(combinedStyleOutputFile(tokens, [], "", undefined, collections)!.content)
 }
 
 const bothSortOrders = (exportFile: () => any) => {

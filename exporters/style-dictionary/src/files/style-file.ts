@@ -142,7 +142,7 @@ function processTokensToObject(
     sortedTokens.sort((a, b) => {
       const nameA = tokenObjectKeyName(a, tokenGroups, true, collections)
       const nameB = tokenObjectKeyName(b, tokenGroups, true, collections)
-      return nameA.localeCompare(nameB) || tokenKeySegments(a).join('.').localeCompare(tokenKeySegments(b).join('.'))
+      return nameA.localeCompare(nameB) || tokenKeySegments(a).join('.').localeCompare(tokenKeySegments(b).join('.'), undefined, { numeric: true })
     })
   }
 

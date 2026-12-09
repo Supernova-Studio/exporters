@@ -8,23 +8,22 @@ import { FileStructure, TokenNameStructure } from "../../config"
 /** Names the references of a token by computing its value, with `nameReference` called for each referenced token */
 type NameReferences = (token: Token, nameReference: (reference: Token) => void) => void
 
-let namedTokens: Array<Token> = []
 let namedCollections: Array<DesignSystemCollection> = []
 let nameReferences: NameReferences = () => {}
 const uniqueNames = new Map<string, string>()
-const namedGroups = new Set<string>()
 
-/** Sets the tokens that every key of this export is named from; names are computed on first use */
+/** Names every token of this export, which every key and reference then reads */
 export function resetNameTracking(
   baseTokens: Array<Token>,
   collections: Array<DesignSystemCollection>,
   references: NameReferences
 ): void {
-  namedTokens = baseTokens
   namedCollections = collections
   nameReferences = references
   uniqueNames.clear()
-  namedGroups.clear()
+  new Set(baseTokens.map(namingGroup)).forEach((group) =>
+    nameGroup(baseTokens.filter((token) => namingGroup(token) === group))
+  )
 }
 
 function codeSafe(name: string): string {
@@ -60,7 +59,7 @@ function keyWithoutGlobalPrefix(token: Token, name: string): Array<string> {
 /** The segments of a token's key, which its reference joins with dots */
 export function tokenKeySegments(token: Token): Array<string> {
   const globalPrefix = exportConfiguration.globalNamePrefix
-  return [...(globalPrefix ? [codeSafe(globalPrefix)] : []), ...keyWithoutGlobalPrefix(token, uniqueTokenName(token))]
+  return [...(globalPrefix ? [codeSafe(globalPrefix)] : []), ...keyWithoutGlobalPrefix(token, uniqueNames.get(token.id)!)]
 }
 
 /** The tokens that one 2.8.0 file named together: all tokens in a single file, else the tokens of one type prefix */
@@ -92,9 +91,7 @@ function keyText(token: Token, name: string): string {
   return keyWithoutGlobalPrefix(token, name).join('.')
 }
 
-function nameGroup(group: string): void {
-  const tokens = namedTokens.filter((token) => namingGroup(token) === group)
-
+function nameGroup(tokens: Array<Token>): void {
   // The token that each key showed in 2.8.0, which wrote one file per type unless all went in a single file
   const files = exportConfiguration.fileStructure === FileStructure.SingleFile
     ? [tokens]
@@ -128,16 +125,6 @@ function nameGroup(group: string): void {
         uniqueNames.set(token.id, `${name}_${suffix}`)
       })
   })
-}
-
-/** The token's unique name, with `_1`, `_2` for tokens that share a name at one level */
-function uniqueTokenName(token: Token): string {
-  const group = namingGroup(token)
-  if (!namedGroups.has(group)) {
-    namedGroups.add(group)
-    nameGroup(group)
-  }
-  return uniqueNames.get(token.id)!
 }
 
 /**
