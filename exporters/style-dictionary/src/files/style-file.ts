@@ -11,10 +11,10 @@ import {
 import { OutputTextFile, Token, TokenGroup, TokenType } from "@supernovaio/sdk-exporters"
 import { DesignSystemCollection } from '@supernovaio/sdk-exporters/build/sdk-typescript/src/model/base/SDKDesignSystemCollection'
 import { exportConfiguration } from ".."
-import { tokenObjectKeyName, resetTokenNameTracking, getTokenPrefix } from "../content/token"
+import { tokenObjectKeyName, getTokenPrefix } from "../content/token"
 import { TokenTheme } from "@supernovaio/sdk-exporters"
 import { DEFAULT_STYLE_FILE_NAMES } from "../constants/defaults"
-import { createHierarchicalStructure, deepMerge, tokenKeySegments } from "../utils/token-hierarchy"
+import { createHierarchicalStructure, deepMerge, resetNameTracking, tokenKeySegments } from "../utils/token-hierarchy"
 import { ThemeExportStyle } from "../../config"
 import { easingTokenValue } from "../utils/easing-value"
 
@@ -127,7 +127,7 @@ function processTokensToObject({
 }): any | null {
   const mappedBaseTokens = new Map(baseTokens.map((token) => [token.id, token]))
   // Clear any previously cached token names to ensure clean generation
-  resetTokenNameTracking(baseTokens, collections, (token, nameReference) => {
+  resetNameTracking(baseTokens, collections, (token, nameReference) => {
     tokenValueAndType(token, mappedBaseTokens, (reference) => {
       nameReference(reference)
       return ''

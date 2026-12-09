@@ -73,8 +73,7 @@ function namingGroup(token: Token): string {
 /** Names tokens in their order as 2.8.0's "Default order" did: each token's references at their group path, then the token at its key level */
 function defaultOrderNames(
   tokens: Array<Token>,
-  trackerKey: (token: Token) => string,
-  namesReference: (reference: Token) => boolean
+  trackerKey: (token: Token) => string
 ): Map<string, string> {
   const trackers = new Map<string, TokenNameTracker>()
   const names = new Map<string, string>()
@@ -84,7 +83,7 @@ function defaultOrderNames(
     names.set(token.id, tracker.getSimpleTokenName(token, exportConfiguration.tokenNameStyle, false, level).replace(/^_/, ''))
   }
   tokens.forEach((token) => {
-    nameReferences(token, (reference) => namesReference(reference) && name(reference, groupPathSegments(reference)))
+    nameReferences(token, (reference) => name(reference, groupPathSegments(reference)))
     const collection = collectionName(token)
     name(token, [...(collection ? [collection] : []), ...pathSegments(token)])
   })
@@ -103,12 +102,12 @@ function nameGroup(group: string): void {
     ? [tokens]
     : [...new Set(tokens.map((token) => token.tokenType))].map((type) => tokens.filter((token) => token.tokenType === type))
   const shownTokenIds = files.reduce<Map<string, string>>((shown, file) => {
-    const names = defaultOrderNames(file, () => '', () => true)
+    const names = defaultOrderNames(file, () => '')
     file.forEach((token) => shown.set(keyText(token, names.get(token.id)!), token.id))
     return shown
   }, new Map())
 
-  const names = defaultOrderNames(tokens, typePrefixSegment, (reference) => namingGroup(reference) === group)
+  const names = defaultOrderNames(tokens, typePrefixSegment)
   const tokensByKey = tokens.reduce<Map<string, Array<Token>>>((byKey, token) => {
     const key = keyText(token, names.get(token.id)!)
     return byKey.set(key, [...(byKey.get(key) ?? []), token])
@@ -140,11 +139,7 @@ function uniqueTokenName(token: Token): string {
     namedGroups.add(group)
     nameGroup(group)
   }
-  const name = uniqueNames.get(token.id)
-  if (name === undefined) {
-    throw new Error(`Token ${token.id} is not one of the exported tokens`)
-  }
-  return name
+  return uniqueNames.get(token.id)!
 }
 
 /**
