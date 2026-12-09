@@ -236,6 +236,14 @@ describe("Token name only: tokens that share a name", () => {
     })
   })
 
+  test("alphabetical sorting writes the key without a suffix before its _1", () => {
+    useConfig({ tokenSortOrder: TokenSortOrder.Alphabetical })
+    const keys = Object.keys(
+      typeFile(EASING_TOKEN_TYPE, [easeOut, easeStandard, aliasChain, localAliasToPreset, remoteAliasToPreset]).easing
+    )
+    expect(keys.filter((key) => key.startsWith("alias-to-preset"))).toEqual(["alias-to-preset", "alias-to-preset_1"])
+  })
+
   test("alphabetical sorting keeps the plain key on the token listed first", () => {
     useConfig({ tokenSortOrder: TokenSortOrder.Alphabetical })
     const remotePrimary = color("remote-primary", ["remote"], "primary", 1)

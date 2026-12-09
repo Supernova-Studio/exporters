@@ -14,9 +14,7 @@ let nameReferences: NameReferences = () => {}
 const uniqueNames = new Map<string, string>()
 const namedGroups = new Set<string>()
 
-/**
- * Reset the name tracking between file generations
- */
+/** Sets the tokens that every key of this export is named from; names are computed on first use */
 export function resetNameTracking(
   baseTokens: Array<Token>,
   collections: Array<DesignSystemCollection>,

@@ -105,7 +105,6 @@ export function nameBaseTokens(baseTokens: Array<Token>, collections: Array<Desi
  * This function encapsulates the shared logic between single-file and separate-file outputs.
  * 
  * Features:
- * - Handles token name tracking and uniqueness
  * - Processes token values and references
  * - Manages token sorting
  * - Creates hierarchical object structure
@@ -143,7 +142,7 @@ function processTokensToObject(
     sortedTokens.sort((a, b) => {
       const nameA = tokenObjectKeyName(a, tokenGroups, true, collections)
       const nameB = tokenObjectKeyName(b, tokenGroups, true, collections)
-      return nameA.localeCompare(nameB)
+      return nameA.localeCompare(nameB) || tokenKeySegments(a).join('.').localeCompare(tokenKeySegments(b).join('.'))
     })
   }
 
