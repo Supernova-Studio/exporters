@@ -6,7 +6,7 @@ All the updates to this exporter are documented in this file.
 ### 🐞 Fixed
 - With "Token path structure" set to "Token name only", a token is no longer lost when it shares a name with another token and an alias to it comes first in the file. "Alphabetical" sorting often caused this.
   - Tokens that share a name get the same `_1`, `_2` whichever "Token name sorting" option is picked: the ones that "Default order" gives.
-  - With "Default order", this fix leaves the keys of the other tokens as they were. The lost token is added with the next suffix. An alias to the lost token now points to that key and gives its value.
+  - With "Default order", this fix leaves the keys of the other tokens that share the name as they were. The lost token is added with the next suffix. An alias to the lost token now points to that key and gives its value.
   - With "Alphabetical", the keys are now the ones that "Default order" gives, so a key without a suffix can move to the other token. Example: two tokens `alias-to-preset` in groups `local` and `remote` are listed in that order, and an alias to the local one is listed after both but sorts first. `alias-to-preset` now holds the local token, and the remote one moves to `alias-to-preset_1`.
 - Theme files use the same keys as the base file in every "Theme export format" that writes one. Theme files also match the base file with "Export only themed tokens", and when a theme points an alias at one of two tokens that share a name.
   - With "Apply themes directly", every theme output gives each key to the same token as the base. In 2.8.0, different theme outputs could give the key without `_1` to different tokens.
