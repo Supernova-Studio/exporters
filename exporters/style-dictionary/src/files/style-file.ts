@@ -14,7 +14,7 @@ import { exportConfiguration } from ".."
 import { tokenObjectKeyName, getTokenPrefix } from "../content/token"
 import { TokenTheme } from "@supernovaio/sdk-exporters"
 import { DEFAULT_STYLE_FILE_NAMES } from "../constants/defaults"
-import { createHierarchicalStructure, deepMerge, resetNameTracking, tokenKeySegments } from "../utils/token-hierarchy"
+import { createHierarchicalStructure, deepMerge, nameTokens, tokenKeySegments } from "../utils/token-hierarchy"
 import { ThemeExportStyle } from "../../config"
 import { easingTokenValue } from "../utils/easing-value"
 
@@ -92,7 +92,7 @@ function tokenValueAndType(
 /** Gives every token its key before any file is written: the tokens before themes are applied, with the references that each one's value names */
 export function nameBaseTokens(baseTokens: Array<Token>, collections: Array<DesignSystemCollection>): void {
   const mappedBaseTokens = new Map(baseTokens.map((token) => [token.id, token]))
-  resetNameTracking(baseTokens, collections, (token, nameReference) => {
+  nameTokens(baseTokens, collections, (token, nameReference) => {
     tokenValueAndType(token, mappedBaseTokens, (reference) => {
       nameReference(reference)
       return ''

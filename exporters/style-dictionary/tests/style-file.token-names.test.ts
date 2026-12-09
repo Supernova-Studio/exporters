@@ -244,6 +244,15 @@ describe("Token name only: tokens that share a name", () => {
     expect(keys.filter((key) => key.startsWith("alias-to-preset"))).toEqual(["alias-to-preset", "alias-to-preset_1"])
   })
 
+  test("alphabetical sorting writes _2 before _10", () => {
+    useConfig({ tokenSortOrder: TokenSortOrder.Alphabetical })
+    const colors = Array.from({ length: 11 }, (_, index) => color(`c${index}`, [`g${index}`], "primary", index + 1))
+    expect(Object.keys(typeFile(TokenType.color, colors).color)).toEqual([
+      "primary",
+      ...Array.from({ length: 10 }, (_, index) => `primary_${index + 1}`)
+    ])
+  })
+
   test("alphabetical sorting keeps the plain key on the token listed first", () => {
     useConfig({ tokenSortOrder: TokenSortOrder.Alphabetical })
     const remotePrimary = color("remote-primary", ["remote"], "primary", 1)

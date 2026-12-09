@@ -9,20 +9,18 @@ import { FileStructure, TokenNameStructure } from "../../config"
 type NameReferences = (token: Token, nameReference: (reference: Token) => void) => void
 
 let namedCollections: Array<DesignSystemCollection> = []
-let nameReferences: NameReferences = () => {}
 const uniqueNames = new Map<string, string>()
 
 /** Names every token of this export, which every key and reference then reads */
-export function resetNameTracking(
+export function nameTokens(
   baseTokens: Array<Token>,
   collections: Array<DesignSystemCollection>,
   references: NameReferences
 ): void {
   namedCollections = collections
-  nameReferences = references
   uniqueNames.clear()
   new Set(baseTokens.map(namingGroup)).forEach((group) =>
-    nameGroup(baseTokens.filter((token) => namingGroup(token) === group))
+    nameGroup(baseTokens.filter((token) => namingGroup(token) === group), references)
   )
 }
 
@@ -70,7 +68,8 @@ function namingGroup(token: Token): string {
 /** Names tokens in their order as 2.8.0's "Default order" did: each token's references at their group path, then the token at its key level */
 function defaultOrderNames(
   tokens: Array<Token>,
-  trackerKey: (token: Token) => string
+  trackerKey: (token: Token) => string,
+  nameReferences: NameReferences
 ): Map<string, string> {
   const trackers = new Map<string, TokenNameTracker>()
   const names = new Map<string, string>()
@@ -91,18 +90,18 @@ function keyText(token: Token, name: string): string {
   return keyWithoutGlobalPrefix(token, name).join('.')
 }
 
-function nameGroup(tokens: Array<Token>): void {
+function nameGroup(tokens: Array<Token>, nameReferences: NameReferences): void {
   // The token that each key showed in 2.8.0, which wrote one file per type unless all went in a single file
   const files = exportConfiguration.fileStructure === FileStructure.SingleFile
     ? [tokens]
     : [...new Set(tokens.map((token) => token.tokenType))].map((type) => tokens.filter((token) => token.tokenType === type))
   const shownTokenIds = files.reduce<Map<string, string>>((shown, file) => {
-    const names = defaultOrderNames(file, () => '')
+    const names = defaultOrderNames(file, () => '', nameReferences)
     file.forEach((token) => shown.set(keyText(token, names.get(token.id)!), token.id))
     return shown
   }, new Map())
 
-  const names = defaultOrderNames(tokens, typePrefixSegment)
+  const names = defaultOrderNames(tokens, typePrefixSegment, nameReferences)
   const tokensByKey = tokens.reduce<Map<string, Array<Token>>>((byKey, token) => {
     const key = keyText(token, names.get(token.id)!)
     return byKey.set(key, [...(byKey.get(key) ?? []), token])
