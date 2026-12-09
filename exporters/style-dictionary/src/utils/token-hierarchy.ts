@@ -60,7 +60,7 @@ export function tokenKeySegments(token: Token): Array<string> {
   return [...(globalPrefix ? [codeSafe(globalPrefix)] : []), ...keyWithoutGlobalPrefix(token, uniqueNames.get(token.id)!)]
 }
 
-/** The tokens that share one set of `_1`, `_2`: every token in a single file, otherwise the tokens of one type prefix */
+/** The tokens whose keys are checked against each other for clashes: every token in a single file, otherwise the tokens of one type prefix */
 function namingGroup(token: Token): string {
   return exportConfiguration.fileStructure === FileStructure.SingleFile ? '' : typePrefixSegment(token)
 }
