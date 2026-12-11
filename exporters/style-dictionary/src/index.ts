@@ -1,6 +1,6 @@
 import { Supernova, PulsarContext, RemoteVersionIdentifier, AnyOutputFile, TokenType, TokenTheme } from "@supernovaio/sdk-exporters"
 import { ExporterConfiguration, ThemeExportStyle, FileStructure } from "../config"
-import { styleOutputFile, combinedStyleOutputFile } from "./files/style-file"
+import { styleOutputFile, combinedStyleOutputFile, nameBaseTokens } from "./files/style-file"
 import { StringCase, ThemeHelper, EASING_TOKEN_TYPE } from "@supernovaio/export-utils"
 import { deepMerge } from "./utils/token-hierarchy"
 
@@ -54,6 +54,7 @@ Pulsar.export(async (sdk: Supernova, context: PulsarContext): Promise<Array<AnyO
     tokens = tokens.filter((token) => token.brandId === brand.id)
     tokenGroups = tokenGroups.filter((tokenGroup) => tokenGroup.brandId === brand.id)
   }
+  nameBaseTokens(tokens, tokenCollections)
 
   // Process themes if specified
   if (context.themeIds && context.themeIds.length > 0) {

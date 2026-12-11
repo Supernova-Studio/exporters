@@ -11,12 +11,11 @@ import {
 import { OutputTextFile, Token, TokenGroup, TokenType } from "@supernovaio/sdk-exporters"
 import { DesignSystemCollection } from '@supernovaio/sdk-exporters/build/sdk-typescript/src/model/base/SDKDesignSystemCollection'
 import { exportConfiguration } from ".."
-import { tokenObjectKeyName, resetTokenNameTracking, getTokenPrefix } from "../content/token"
+import { tokenObjectKeyName, getTokenPrefix } from "../content/token"
 import { TokenTheme } from "@supernovaio/sdk-exporters"
 import { DEFAULT_STYLE_FILE_NAMES } from "../constants/defaults"
-import { createHierarchicalStructure, deepMerge, processTokenName } from "../utils/token-hierarchy"
-import { NamingHelper } from "@supernovaio/export-utils"
-import { ThemeExportStyle, TokenNameStructure } from "../../config"
+import { createHierarchicalStructure, deepMerge, nameTokens, tokenKeySegments } from "../utils/token-hierarchy"
+import { ThemeExportStyle } from "../../config"
 import { easingTokenValue } from "../utils/easing-value"
 
 /**
@@ -67,12 +66,45 @@ function createTokenValue(
   }
 }
 
+/** The Style Dictionary value and type of a token, with references written by `tokenToVariableRef` */
+function tokenValueAndType(
+  token: Token,
+  mappedTokens: Map<string, Token>,
+  tokenToVariableRef: (token: Token) => string
+): { value: string | number[]; type: string } {
+  return token.tokenType === EASING_TOKEN_TYPE
+    ? easingTokenValue(token as EasingToken, mappedTokens, tokenToVariableRef)
+    : {
+        // Convert token to CSS-compatible value, handling references and formatting
+        value: CSSHelper.tokenToCSS(token, mappedTokens, {
+          allowReferences: exportConfiguration.useReferences,
+          decimals: exportConfiguration.colorPrecision,
+          colorFormat: exportConfiguration.colorFormat,
+          forceRemUnit: exportConfiguration.forceRemUnit,
+          remBase: exportConfiguration.remBase,
+          tokenToVariableRef
+        }).replace(/['"]/g, ""),
+        // Get the token type, forcing a return value even when prefixes are disabled
+        type: getTokenPrefix(token.tokenType, true)
+      }
+}
+
+/** Gives every token its key before any file is written, from the base tokens and the references in their values */
+export function nameBaseTokens(baseTokens: Array<Token>, collections: Array<DesignSystemCollection>): void {
+  const mappedBaseTokens = new Map(baseTokens.map((token) => [token.id, token]))
+  nameTokens(baseTokens, collections, (token, nameReference) => {
+    tokenValueAndType(token, mappedBaseTokens, (reference) => {
+      nameReference(reference)
+      return ''
+    })
+  })
+}
+
 /**
  * Core token processing function that handles the transformation of tokens into a structured object.
  * This function encapsulates the shared logic between single-file and separate-file outputs.
  * 
  * Features:
- * - Handles token name tracking and uniqueness
  * - Processes token values and references
  * - Manages token sorting
  * - Creates hierarchical object structure
@@ -94,9 +126,6 @@ function processTokensToObject(
   collections: Array<DesignSystemCollection> = [],
   allTokens?: Array<Token>
 ): any | null {
-  // Clear any previously cached token names to ensure clean generation
-  resetTokenNameTracking()
-
   // Skip generating empty files unless explicitly configured to do so
   if (!exportConfiguration.generateEmptyFiles && tokens.length === 0) {
     return null
@@ -113,7 +142,7 @@ function processTokensToObject(
     sortedTokens.sort((a, b) => {
       const nameA = tokenObjectKeyName(a, tokenGroups, true, collections)
       const nameB = tokenObjectKeyName(b, tokenGroups, true, collections)
-      return nameA.localeCompare(nameB)
+      return nameA.localeCompare(nameB) || tokenKeySegments(a).join('.').localeCompare(tokenKeySegments(b).join('.'), undefined, { numeric: true })
     })
   }
 
@@ -126,84 +155,16 @@ function processTokensToObject(
     tokenObject._comment = exportConfiguration.disclaimer
   }
   
-  const tokenToVariableRef = (t: Token): string => {
-    // Build the reference path based on token structure configuration
-    const prefix = getTokenPrefix(t.tokenType)
-    const pathSegments = (t.tokenPath || [])
-      .filter(segment => segment && segment.trim().length > 0)
-      .map(segment => NamingHelper.codeSafeVariableName(segment, exportConfiguration.tokenNameStyle))
-
-    const tokenName = processTokenName(t, pathSegments)
-
-    let segments: string[] = []
-    if (prefix) {
-      segments.push(prefix)
-    }
-
-    // Handle different token name structure configurations
-    switch (exportConfiguration.tokenNameStructure) {
-      case TokenNameStructure.NameOnly:
-        segments.push(tokenName)
-        break
-        
-      case TokenNameStructure.CollectionPathAndName:
-        // Include collection name in the path if available
-        if (t.collectionId) {
-          const collection = collections.find(c => c.persistentId === t.collectionId)
-          if (collection) {
-            const collectionSegment = NamingHelper.codeSafeVariableName(collection.name, exportConfiguration.tokenNameStyle)
-            segments.push(collectionSegment)
-          }
-        }
-        segments.push(...pathSegments, tokenName)
-        break
-        
-      case TokenNameStructure.PathAndName:
-        segments.push(...pathSegments, tokenName)
-        break
-    }
-
-    // Add global prefix if configured
-    if (exportConfiguration.globalNamePrefix) {
-      segments.unshift(
-        NamingHelper.codeSafeVariableName(
-          exportConfiguration.globalNamePrefix, 
-          exportConfiguration.tokenNameStyle
-        )
-      )
-    }
-
-    return `{${segments.join('.')}}`
-  }
+  const tokenToVariableRef = (t: Token): string => `{${tokenKeySegments(t).join('.')}}`
 
   // Process each token and build the hierarchical structure
   sortedTokens.forEach(token => {
     const name = tokenObjectKeyName(token, tokenGroups, true, collections)
 
-    const valueAndType =
-      token.tokenType === EASING_TOKEN_TYPE
-        ? easingTokenValue(token as EasingToken, mappedTokens, tokenToVariableRef)
-        : {
-            // Convert token to CSS-compatible value, handling references and formatting
-            value: CSSHelper.tokenToCSS(token, mappedTokens, {
-              allowReferences: exportConfiguration.useReferences,
-              decimals: exportConfiguration.colorPrecision,
-              colorFormat: exportConfiguration.colorFormat,
-              forceRemUnit: exportConfiguration.forceRemUnit,
-              remBase: exportConfiguration.remBase,
-              tokenToVariableRef
-            }).replace(/['"]/g, ""),
-            // Get the token type, forcing a return value even when prefixes are disabled
-            type: getTokenPrefix(token.tokenType, true)
-          }
-
     // Create the hierarchical object structure for this token
     const hierarchicalObject = createHierarchicalStructure(
-      token.tokenPath || [],
-      token.name,
-      createTokenValue(valueAndType, token, theme),
       token,
-      collections
+      createTokenValue(tokenValueAndType(token, mappedTokens, tokenToVariableRef), token, theme)
     )
 
     // Merge the token's object structure into the main object
