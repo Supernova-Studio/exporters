@@ -78,7 +78,7 @@ export function tokenKey(token: Token): string {
 /**
  * The key that a reference points to: the key of the referenced token. When two files write that key, a merged build could
  * resolve it to either token, so a reference from another file keeps the text that 2.8.0 wrote. `fileNames` returns the
- * names that 2.8.0 gave to the tokens and references of the file that holds the reference
+ * names that 2.8.0 gave to the tokens of the file that holds the reference, and to the tokens that they reference
  */
 export function referenceKey({ reference, referringToken, fileNames }: {
   reference: Token
@@ -116,28 +116,27 @@ export function namesInOrder(tokens: Array<Token>, nameReferences: NameReference
 
 /**
  * When tokens of one file share a key, the last one keeps it, because 2.8.0 wrote it over the others. Each other token
- * takes a suffix that gives a key that no file writes, for a token or for a group
+ * gets a suffix, so that its new key is not the key of any token or group in any file
  */
 function renameLostTokens(tokens: Array<Token>): void {
   const fileAndKey = (token: Token) => `${outputFile(token)} ${tokenKey(token)}`
   const isTaken = (key: string) =>
     filesByKey.has(key) || [...filesByKey.keys()].some((otherKey) => otherKey.startsWith(`${key}.`))
   const plainName = (token: Token) => codeSafe(token.name).replace(/^_/, '')
-  const pathAndName = (token: Token) =>
-    [codeSafe(getTokenPrefix(token.tokenType)), ...pathSegments(token), plainName(token)].join('.')
-  const tokensByPathAndName = new Map<string, Array<Token>>()
-  tokens.forEach((token) => {
-    const sameName = tokensByPathAndName.get(pathAndName(token)) ?? []
-    sameName.push(token)
-    tokensByPathAndName.set(pathAndName(token), sameName)
-  })
+  const pathAndName = (token: Token) => [...pathSegments(token), plainName(token)].join('.')
+  const typePrefix = (token: Token) => codeSafe(getTokenPrefix(token.tokenType))
+  const tokensByPathAndName = tokens.reduce((byName, token) => {
+    const key = pathAndName(token)
+    return byName.set(key, [...(byName.get(key) ?? []), token])
+  }, new Map<string, Array<Token>>())
   const keeperIds = new Map(tokens.map((token) => [fileAndKey(token), token.id]))
   tokens
     .filter((token) => keeperIds.get(fileAndKey(token)) !== token.id)
     .forEach((token) => {
       const sameName = tokensByPathAndName.get(pathAndName(token))!
-      // A reference that keeps its 2.8.0 text can hold any suffix below the number of tokens with the name
-      const firstSuffix = new Set(sameName.map(outputFile)).size > 1 ? sameName.length : 1
+      const samePrefix = sameName.filter((other) => typePrefix(other) === typePrefix(token))
+      // A reference that keeps its 2.8.0 text can end in any number below the count of tokens, of every type, with this path and name
+      const firstSuffix = new Set(samePrefix.map(outputFile)).size > 1 ? sameName.length : 1
       for (let suffix = firstSuffix; isTaken(tokenKey(token)); suffix++) {
         uniqueNames.set(token.id, `${plainName(token)}_${suffix}`)
       }

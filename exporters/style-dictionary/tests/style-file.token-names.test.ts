@@ -535,6 +535,20 @@ describe("Tokens of different types with one path and name", () => {
       expect(value).toContain("{size.BODY_1}")
     })
 
+    test("a token that 2.8.0 lost does not take the missing key that a reference points to, when types with other prefixes have the name too", () => {
+      useConfig({ ...sharedPrefix, tokenNameStructure: TokenNameStructure.PathAndName })
+      const tokens = [
+        dimension("fs-upper", TokenType.fontSize, ["heading"], "H1", 1),
+        fontSize,
+        lineHeight,
+        typography("ty-first", ["heading"], "h1", {}),
+        typography("ty-second", ["heading"], "h1", {}),
+        typography("ty-title", [], "title", { fontSize, lineHeight })
+      ]
+      expect(typeFile(TokenType.typography, tokens).typography.title.value).toContain("{size.heading.h1_3}")
+      expect(values(typeFile(TokenType.fontSize, tokens).size.heading)).toEqual({ h1: "32px", h1_5: "1px" })
+    })
+
     test("a reference to a key that one file writes uses that key", () => {
       useConfig(sharedPrefix)
       const brands = ["local", "remote"].map((group, index) => color(`${group}-brand`, [group], "brand", index + 1))
