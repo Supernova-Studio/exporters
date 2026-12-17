@@ -548,6 +548,19 @@ describe("Tokens of different types with one path and name", () => {
   })
 })
 
+test("two names that differ only in case both export, and neither takes the key of a group", () => {
+  useConfig({ tokenNameStructure: TokenNameStructure.PathAndName, tokenNameStyle: StringCase.snakeCase })
+  const tokens = [
+    color("upper", ["brand"], "Primary", 1),
+    color("lower", ["brand"], "primary", 2),
+    color("deep", ["brand", "primary 1"], "deep", 3)
+  ]
+  const { brand } = typeFile(TokenType.color, tokens).color
+  expect(brand.primary.value).toBe("#020000")
+  expect(brand.primary_1).toEqual({ deep: expect.objectContaining({ value: "#030000" }) })
+  expect(brand.primary_2.value).toBe("#010000")
+})
+
 describe("Collection + Group path + Token name", () => {
   const primaryA = color("primary-a", ["brand"], "primary", 1, { collectionId: "collection-a" })
   const primaryB = color("primary-b", ["brand"], "primary", 2, { collectionId: "collection-b" })

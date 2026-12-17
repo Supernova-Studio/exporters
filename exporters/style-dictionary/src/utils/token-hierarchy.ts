@@ -116,16 +116,18 @@ export function namesInOrder(tokens: Array<Token>, nameReferences: NameReference
 
 /**
  * When tokens of one file share a key, the last one keeps it, because 2.8.0 wrote it over the others. Each other token
- * takes the lowest suffix that gives a key that no file writes
+ * takes the lowest suffix that gives a key that no file writes, for a token or for a group
  */
 function renameLostTokens(tokens: Array<Token>): void {
   const fileAndKey = (token: Token) => `${outputFile(token)} ${tokenKey(token)}`
+  const isTaken = (key: string) =>
+    filesByKey.has(key) || [...filesByKey.keys()].some((otherKey) => otherKey.startsWith(`${key}.`))
   const keeperIds = new Map(tokens.map((token) => [fileAndKey(token), token.id]))
   tokens
     .filter((token) => keeperIds.get(fileAndKey(token)) !== token.id)
     .forEach((token) => {
       const name = codeSafe(token.name).replace(/^_/, '')
-      for (let suffix = 1; filesByKey.has(tokenKey(token)); suffix++) {
+      for (let suffix = 1; isTaken(tokenKey(token)); suffix++) {
         uniqueNames.set(token.id, `${name}_${suffix}`)
       }
       filesByKey.set(tokenKey(token), new Set([outputFile(token)]))
