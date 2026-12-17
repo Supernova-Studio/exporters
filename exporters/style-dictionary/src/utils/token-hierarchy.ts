@@ -25,7 +25,7 @@ export function nameTokens(
   defaultOrderNamesByFile.clear()
   filesByKey.clear()
   new Set(baseTokens.map(outputFile)).forEach((file) =>
-    nameFile(file, baseTokens.filter((token) => outputFile(token) === file), references)
+    nameFileTokens(file, baseTokens.filter((token) => outputFile(token) === file), references)
   )
 }
 
@@ -65,14 +65,13 @@ function keyText(token: Token, name: string): string {
   return keySegments(token, name).join('.')
 }
 
-/** The segments of a token's key */
 export function tokenKeySegments(token: Token): Array<string> {
   return keySegments(token, uniqueNames.get(token.id)!)
 }
 
 /**
  * The segments of a reference: the key of the referenced token. When two files write that key, a merged build could
- * resolve it to either token, so a reference from another file stays as 2.8.0 wrote it
+ * resolve it to either token, so a reference from another file keeps the text that 2.8.0 wrote
  */
 export function referenceSegments({ reference, referringToken }: { reference: Token; referringToken: Token }): Array<string> {
   const referringFile = outputFile(referringToken)
@@ -103,7 +102,7 @@ function defaultOrderNames(tokens: Array<Token>, nameReferences: NameReferences)
   return names
 }
 
-function nameFile(file: string, tokens: Array<Token>, nameReferences: NameReferences): void {
+function nameFileTokens(file: string, tokens: Array<Token>, nameReferences: NameReferences): void {
   const names = defaultOrderNames(tokens, nameReferences)
   defaultOrderNamesByFile.set(file, names)
   const tokensByKey = tokens.reduce<Map<string, Array<Token>>>((byKey, token) => {
@@ -112,7 +111,7 @@ function nameFile(file: string, tokens: Array<Token>, nameReferences: NameRefere
   }, new Map())
   const heldKeys = new Set(tokensByKey.keys())
 
-  // Tokens that share a key: the last one, which 2.8.0 wrote over the others, keeps it, and the others take the first free suffix
+  // When tokens share a key, the last token in `tokens` keeps it, because 2.8.0 wrote it over the others. Each other token takes the lowest free suffix
   tokensByKey.forEach((sharing) => {
     const keeper = sharing[sharing.length - 1]
     uniqueNames.set(keeper.id, names.get(keeper.id)!)

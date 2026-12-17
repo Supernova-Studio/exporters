@@ -4,16 +4,16 @@ All the updates to this exporter are documented in this file.
 ## 2.9.0 - 2026-12-17
 
 ### 🐞 Fixed
-- With "Token name only" or "Collection + Group path + Token name" as the "Token path structure", a token that shares a name with other tokens is no longer lost. This happened when an alias to one of those tokens came first in the file, and "Alphabetical" sorting often put it first. The token that was lost now gets the next free `_1` or `_2`. An alias to that token now gives that token's value, not the value of another token with the same name.
+- With "Token name only" or "Collection + Group path + Token name" as the "Token path structure", a token that shares a name with other tokens is no longer lost. This happened when an alias to one of those tokens came first in the file, and "Alphabetical" sorting often put it first. The lost token is now exported with the next free `_1` or `_2`. An alias to the lost token now gives its value, not the value of another token with the same name.
 - "Alphabetical" sorting now changes only the order of tokens. Tokens that share a name get the same `_1` and `_2` as with "Default order".
 - Theme files use the same keys as the base file, and with "Apply themes directly" each key belongs to the same token as in an export without themes.
 - A reference writes the type prefix the same way as the key. In the default "Kebab case", `{lineHeight.body}` is now `{line-height.body}`. References to font size, line height, letter spacing, border radius and other types with two-word prefixes no longer point to keys that do not exist.
-- With "Separate files by type", a reference to a token in another type's file now uses that token's key, such as `{color.brand_1}` instead of `{color.brand}`. When "Use token type prefixes" is off or two types share one custom prefix, two files can write the same key. A reference from another file to such a key stays as it was in 2.8.0.
+- With "Separate files by type", a reference to a token in another type's file now uses that token's key, such as `{color.brand_1}` instead of `{color.brand}`. When "Use token type prefixes" is off or two types share one custom prefix, two files can write the same key. A reference from another file to such a key is written the same way as in 2.8.0.
 
 ### ⚠️ Keys that can change
 With "Default order" and no themes, every key that 2.8.0 wrote keeps its name and its token. A build that reads any of the following needs updating:
 - References: the type prefix with each option of "Token name format" except "Camel case" with the default prefixes, and the `_1`, `_2` on a reference to a token in another type's file
-- Which of the tokens with the same name gets `_1` or `_2`: with "Alphabetical" sorting, in theme files, and with "Apply themes directly". With "Alphabetical" and "Single combined file", this includes tokens of different types. For example, `font-size.heading.h1` can become `font-size.heading.h1_1`.
+- Which of the tokens with the same name gets `_1` or `_2`: with "Alphabetical" sorting, in theme files, and with "Apply themes directly". When "Alphabetical" is used with "Single combined file", tokens of different types can swap them too. For example, `font-size.heading.h1` can become `font-size.heading.h1_1`.
 
 ## 2.8.0 - 2026-12-02
 

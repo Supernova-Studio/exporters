@@ -387,7 +387,7 @@ describe("Tokens of different types with one path and name", () => {
   const lineHeight = dimension("lh", TokenType.lineHeight, ["heading"], "h1", 40)
   const heading = typography("ty", ["heading"], "h1", { fontSize, lineHeight })
 
-  test("files per type keep the suffix of the typography, and its references use the keys of the other files", () => {
+  test("with files per type, a typography key keeps its suffix, and its references use the keys that the other files write", () => {
     useConfig({ tokenNameStructure: TokenNameStructure.PathAndName })
     const tokens = [fontSize, lineHeight, heading]
     expect(Object.keys(typeFile(TokenType.lineHeight, tokens)["line-height"].heading)).toEqual(["h1"])
@@ -425,7 +425,7 @@ describe("Tokens of different types with one path and name", () => {
     [FileStructure.SingleFile, "h1_1"],
     [FileStructure.SeparateByType, "h1"]
   ])(
-    "with type prefixes off, file structure %s writes the line height under %s and keeps the references of 2.8.0",
+    "with type prefixes off, file structure %s writes the line height under %s and writes the references as 2.8.0 did",
     (fileStructure, lineHeightKey) => {
       useConfig({ tokenNameStructure: TokenNameStructure.PathAndName, useTokenTypePrefixes: false, fileStructure })
       const tokens = [heading, fontSize, lineHeight]
@@ -439,7 +439,7 @@ describe("Tokens of different types with one path and name", () => {
     }
   )
 
-  test("with type prefixes off, a reference within one file uses the final key although another file writes it too", () => {
+  test("with type prefixes off, a reference to a token in the same file uses that token's key, although another file writes the same key", () => {
     useConfig({ useTokenTypePrefixes: false })
     const lineHeights = ["local", "remote"].map((group) => dimension(`lh-${group}`, TokenType.lineHeight, [group], "h1", 40))
     const local = dimension("fs-local", TokenType.fontSize, ["local"], "h1", 1)
@@ -454,7 +454,7 @@ describe("Tokens of different types with one path and name", () => {
     expect(values(typeFile(TokenType.fontSize, tokens))).toEqual({ alias: "{h1_1}", h1_1: "1px", h1: "2px" })
   })
 
-  test("with type prefixes off, a reference to a key that two files write keeps its collection", () => {
+  test("with type prefixes off, a reference to a key that two files write still contains the collection name", () => {
     useConfig({ tokenNameStructure: TokenNameStructure.CollectionPathAndName, useTokenTypePrefixes: false })
     const tokens = [fontSize, lineHeight, heading].map((each) => ({ ...each, collectionId: "collection-a" }) as Token)
     const value = typeFile(TokenType.typography, tokens).a.heading.h1.value
@@ -487,7 +487,7 @@ describe("Tokens of different types with one path and name", () => {
       expect(values(typeFile(TokenType.lineHeight, tokens).size.heading)).toEqual({ h1: "40px" })
     })
 
-    test("a reference to a key that two files write keeps the prefix and the suffix of 2.8.0", () => {
+    test("a reference to a key that two files write has the same text as in 2.8.0", () => {
       useConfig({ ...sharedPrefix, tokenNameStyle: StringCase.constantCase })
       const bodySize = dimension("fs-body", TokenType.fontSize, [], "body", 14)
       const bodyHeight = dimension("lh-body", TokenType.lineHeight, [], "body", 20)
