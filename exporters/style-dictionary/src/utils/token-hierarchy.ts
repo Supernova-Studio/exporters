@@ -6,27 +6,20 @@ import { getTokenPrefix } from "../content/token"
 import { FileStructure, TokenNameStructure } from "../../config"
 
 /** Names the references of a token by computing its value, with `nameReference` called for each referenced token */
-type NameReferences = (token: Token, nameReference: (reference: Token) => void) => void
+export type NameReferences = (token: Token, nameReference: (reference: Token) => void) => void
 
 let namedCollections: Array<DesignSystemCollection> = []
 const uniqueNames = new Map<string, string>()
-/** Per output file, the names that 2.8.0 gave to the tokens that the file's base values reference */
-const referenceNamesByFile = new Map<string, Map<string, string>>()
 const filesByKey = new Map<string, Set<string>>()
 
-/**
- * Names every token of this export. Every key and reference uses these names. `sortedTokens` holds the base tokens in
- * the order that the files write them
- */
-export function nameTokens({ baseTokens, sortedTokens, collections, nameReferences }: {
-  baseTokens: Array<Token>
-  sortedTokens: Array<Token>
-  collections: Array<DesignSystemCollection>
+/** Names every token of this export, for its key and for the references to it */
+export function nameTokens(
+  baseTokens: Array<Token>,
+  collections: Array<DesignSystemCollection>,
   nameReferences: NameReferences
-}): void {
+): void {
   namedCollections = collections
   uniqueNames.clear()
-  referenceNamesByFile.clear()
   filesByKey.clear()
   new Set(baseTokens.map(outputFile)).forEach((file) => {
     const tokens = baseTokens.filter((token) => outputFile(token) === file)
@@ -35,7 +28,6 @@ export function nameTokens({ baseTokens, sortedTokens, collections, nameReferenc
       uniqueNames.set(token.id, names.get(token.id)!)
       filesByKey.set(tokenKey(token), (filesByKey.get(tokenKey(token)) ?? new Set()).add(file))
     })
-    referenceNamesByFile.set(file, namesInOrder(sortedTokens.filter((token) => outputFile(token) === file), nameReferences))
   })
   renameLostTokens(baseTokens)
 }
@@ -85,14 +77,20 @@ export function tokenKey(token: Token): string {
 
 /**
  * The key that a reference points to: the key of the referenced token. When two files write that key, a merged build could
- * resolve it to either token, so a reference that another file's base values hold keeps the text that 2.8.0 wrote
+ * resolve it to either token, so a reference from another file keeps the text that 2.8.0 wrote. `fileNames` returns the
+ * names that 2.8.0 gave to the tokens and references of the file that holds the reference
  */
-export function referenceKey({ reference, referringToken }: { reference: Token; referringToken: Token }): string {
-  const referringFile = outputFile(referringToken)
-  const name = referenceNamesByFile.get(referringFile)?.get(reference.id)
+export function referenceKey({ reference, referringToken, fileNames }: {
+  reference: Token
+  referringToken: Token
+  fileNames: () => Map<string, string>
+}): string {
   const isKeyInTwoFiles = filesByKey.get(tokenKey(reference))!.size > 1
-  return name && isKeyInTwoFiles && referringFile !== outputFile(reference)
-    ? keySegments(reference, { name, typePrefix: getTokenPrefix(reference.tokenType) }).join('.')
+  return isKeyInTwoFiles && outputFile(referringToken) !== outputFile(reference)
+    ? keySegments(reference, {
+        name: fileNames().get(reference.id)!,
+        typePrefix: getTokenPrefix(reference.tokenType)
+      }).join('.')
     : tokenKey(reference)
 }
 
@@ -101,8 +99,8 @@ function outputFile(token: Token): string {
   return exportConfiguration.fileStructure === FileStructure.SingleFile ? '' : token.tokenType
 }
 
-/** Names a file's tokens in their order as 2.8.0 did: each token's references at their group path, then the token at its key level */
-function namesInOrder(tokens: Array<Token>, nameReferences: NameReferences): Map<string, string> {
+/** Names a file's tokens in their order as 2.8.0 did: the tokens that a token references at their group path, then the token itself at its key level */
+export function namesInOrder(tokens: Array<Token>, nameReferences: NameReferences): Map<string, string> {
   const tracker = new TokenNameTracker()
   const names = new Map<string, string>()
   const name = (token: Token, level: Array<string>) => {

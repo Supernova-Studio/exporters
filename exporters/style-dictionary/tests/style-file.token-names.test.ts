@@ -50,14 +50,14 @@ const collections = [
 type FileOptions = { baseTokens?: Array<Token>; themePath?: string; theme?: TokenTheme }
 
 const typeFile = (type: TokenType | typeof EASING_TOKEN_TYPE, tokens: Array<Token>, options: FileOptions = {}) => {
-  nameBaseTokens(options.baseTokens ?? tokens, [], collections)
+  nameBaseTokens(options.baseTokens ?? tokens, collections)
   return JSON.parse(
     styleOutputFile(type as TokenType, tokens, [], options.themePath, options.theme, collections)!.content
   )
 }
 
 const singleFile = (tokens: Array<Token>) => {
-  nameBaseTokens(tokens, [], collections)
+  nameBaseTokens(tokens, collections)
   return JSON.parse(combinedStyleOutputFile(tokens, [], "", undefined, collections)!.content)
 }
 
@@ -470,7 +470,7 @@ describe("Tokens of different types with one path and name", () => {
     expect(value).toContain("{a.heading.h1_1}")
   })
 
-  test("with type prefixes off, a theme reference that no base value has uses the key of its token", () => {
+  test("with type prefixes off, a theme file that points at a token that no base value uses writes its plain key", () => {
     useConfig({ tokenNameStructure: TokenNameStructure.PathAndName, useTokenTypePrefixes: false })
     const tightFontSize = dimension("fs-tight", TokenType.fontSize, ["heading"], "h1-tight", 30)
     const tightLineHeight = dimension("lh-tight", TokenType.lineHeight, ["heading"], "h1-tight", 30)
@@ -482,6 +482,22 @@ describe("Tokens of different types with one path and name", () => {
       theme: { overriddenTokens: [darkTitle] } as unknown as TokenTheme
     })
     expect(themed.title.value).toContain("{heading.h1-tight}")
+  })
+
+  test("with type prefixes off, a file with only themed tokens counts only its own references, as 2.8.0 did", () => {
+    useConfig({
+      tokenNameStructure: TokenNameStructure.PathAndName,
+      useTokenTypePrefixes: false,
+      exportOnlyThemedTokens: true
+    })
+    const title = typography("title", [], "title", { lineHeight })
+    const tokens = [fontSize, lineHeight, typography("body", [], "body", { fontSize }), title]
+    expect(typeFile(TokenType.typography, tokens).title.value).toContain("{heading.h1_1}")
+    const themed = typeFile(TokenType.typography, tokens, {
+      themePath: "dark",
+      theme: { overriddenTokens: [title] } as unknown as TokenTheme
+    })
+    expect(themed.title.value).toContain("{heading.h1}")
   })
 
   describe("Customized prefixes that two types share", () => {

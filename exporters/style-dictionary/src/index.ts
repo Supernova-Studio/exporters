@@ -54,7 +54,7 @@ Pulsar.export(async (sdk: Supernova, context: PulsarContext): Promise<Array<AnyO
     tokens = tokens.filter((token) => token.brandId === brand.id)
     tokenGroups = tokenGroups.filter((tokenGroup) => tokenGroup.brandId === brand.id)
   }
-  nameBaseTokens(tokens, tokenGroups, tokenCollections)
+  nameBaseTokens(tokens, tokenCollections)
 
   // Process themes if specified
   if (context.themeIds && context.themeIds.length > 0) {

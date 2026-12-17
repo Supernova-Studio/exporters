@@ -13,8 +13,8 @@ All the updates to this exporter are documented in this file.
 ### ⚠️ Keys that can change
 With "Default order" and no themes, every key that 2.8.0 wrote keeps its name and its token. A build that reads any of the following needs updating:
 - References: the type prefix with each option of "Token name format" except "Camel case" with the default prefixes, and the `_1`, `_2` on a reference to a token in another type's file
-- The `_1`, `_2` of tokens with the same name in theme files and with "Apply themes directly": they can move from one of these tokens to another
-- The `_1`, `_2` of tokens with the same name with "Alphabetical" sorting: they now follow "Default order". With "Single combined file", they can also move between tokens of different types. For example, `font-size.heading.h1` can become `font-size.heading.h1_1`. With "Separate files by type", a token that shares its name with a token that the file references can gain or lose its `_1`. For example, `typography.heading.h1` can become `typography.heading.h1_1` next to a typography token that uses `font-size.heading.h1`.
+- Keys of tokens with the same name, in theme files and with "Apply themes directly": the `_1` or `_2` at the end of a key can move from one of these tokens to another
+- Keys of tokens with the same name, with "Alphabetical" sorting: the `_1` or `_2` at the end of a key now follows "Default order". With "Single combined file", it can also move between tokens of different types. For example, `font-size.heading.h1` can become `font-size.heading.h1_1`. With "Separate files by type", a token that shares its name with a token that the file references can gain or lose its `_1`. For example, `typography.heading.h1` can become `typography.heading.h1_1` next to a typography token that uses `font-size.heading.h1`.
 
 ## 2.8.0 - 2026-12-02
 

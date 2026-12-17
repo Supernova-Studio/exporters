@@ -14,7 +14,7 @@ import { exportConfiguration } from ".."
 import { tokenObjectKeyName, getTokenPrefix } from "../content/token"
 import { TokenTheme } from "@supernovaio/sdk-exporters"
 import { DEFAULT_STYLE_FILE_NAMES } from "../constants/defaults"
-import { createHierarchicalStructure, deepMerge, nameTokens, referenceKey, tokenKey } from "../utils/token-hierarchy"
+import { createHierarchicalStructure, deepMerge, namesInOrder, NameReferences, nameTokens, referenceKey, tokenKey } from "../utils/token-hierarchy"
 import { ThemeExportStyle } from "../../config"
 import { easingTokenValue } from "../utils/easing-value"
 
@@ -90,26 +90,19 @@ function tokenValueAndType(
 }
 
 /** Gives every token its key before any file is written, from the base tokens and the references in their values */
-export function nameBaseTokens(
-  baseTokens: Array<Token>,
-  tokenGroups: Array<TokenGroup>,
-  collections: Array<DesignSystemCollection>
-): void {
-  const mappedBaseTokens = new Map(baseTokens.map((token) => [token.id, token]))
-  nameTokens({
-    baseTokens,
-    sortedTokens: sortTokens(baseTokens, tokenGroups, collections),
-    collections,
-    nameReferences: (token, nameReference) => {
-      tokenValueAndType(token, mappedBaseTokens, (reference) => {
-        nameReference(reference)
-        return ''
-      })
-    }
-  })
+export function nameBaseTokens(baseTokens: Array<Token>, collections: Array<DesignSystemCollection>): void {
+  nameTokens(baseTokens, collections, referencesIn(new Map(baseTokens.map((token) => [token.id, token]))))
 }
 
-/** Sorts tokens if configured, which can make it easier to find tokens in the generated files */
+function referencesIn(mappedTokens: Map<string, Token>): NameReferences {
+  return (token, nameReference) => {
+    tokenValueAndType(token, mappedTokens, (reference) => {
+      nameReference(reference)
+      return ''
+    })
+  }
+}
+
 function sortTokens(
   tokens: Array<Token>,
   tokenGroups: Array<TokenGroup>,
@@ -164,6 +157,10 @@ function processTokensToObject(
     tokenKey(a).localeCompare(tokenKey(b), undefined, { numeric: true })
   )
 
+  let names: Map<string, string> | undefined
+  const fileNames = () =>
+    (names ??= namesInOrder(sortTokens(tokens, tokenGroups, collections), referencesIn(mappedTokens)))
+
   // Initialize the root object that will contain all processed tokens
   const tokenObject: any = {}
   
@@ -177,7 +174,7 @@ function processTokensToObject(
   sortedTokens.forEach(token => {
     const name = tokenObjectKeyName(token, tokenGroups, true, collections)
     const tokenToVariableRef = (reference: Token): string =>
-      `{${referenceKey({ reference, referringToken: token })}}`
+      `{${referenceKey({ reference, referringToken: token, fileNames })}}`
 
     // Create the hierarchical object structure for this token
     const hierarchicalObject = createHierarchicalStructure(
