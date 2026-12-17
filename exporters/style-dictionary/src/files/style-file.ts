@@ -90,13 +90,39 @@ function tokenValueAndType(
 }
 
 /** Gives every token its key before any file is written, from the base tokens and the references in their values */
-export function nameBaseTokens(baseTokens: Array<Token>, collections: Array<DesignSystemCollection>): void {
+export function nameBaseTokens(
+  baseTokens: Array<Token>,
+  tokenGroups: Array<TokenGroup>,
+  collections: Array<DesignSystemCollection>
+): void {
   const mappedBaseTokens = new Map(baseTokens.map((token) => [token.id, token]))
-  nameTokens(baseTokens, collections, (token, nameReference) => {
-    tokenValueAndType(token, mappedBaseTokens, (reference) => {
-      nameReference(reference)
-      return ''
-    })
+  nameTokens({
+    baseTokens,
+    sortedTokens: sortTokens(baseTokens, tokenGroups, collections),
+    collections,
+    nameReferences: (token, nameReference) => {
+      tokenValueAndType(token, mappedBaseTokens, (reference) => {
+        nameReference(reference)
+        return ''
+      })
+    }
+  })
+}
+
+/** Sorts tokens if configured, which can make it easier to find tokens in the generated files */
+function sortTokens(
+  tokens: Array<Token>,
+  tokenGroups: Array<TokenGroup>,
+  collections: Array<DesignSystemCollection>,
+  compareSameName: (a: Token, b: Token) => number = () => 0
+): Array<Token> {
+  if (exportConfiguration.tokenSortOrder !== 'alphabetical') {
+    return tokens
+  }
+  return [...tokens].sort((a, b) => {
+    const nameA = tokenObjectKeyName(a, tokenGroups, true, collections)
+    const nameB = tokenObjectKeyName(b, tokenGroups, true, collections)
+    return nameA.localeCompare(nameB) || compareSameName(a, b)
   })
 }
 
@@ -135,16 +161,9 @@ function processTokensToObject(
   // This ensures that references to tokens outside the current filtered set still work
   const mappedTokens = new Map((allTokens || tokens).map((token) => [token.id, token]))
 
-  // Sort tokens if configured
-  // This can make it easier to find tokens in the generated files
-  let sortedTokens = [...tokens]
-  if (exportConfiguration.tokenSortOrder === 'alphabetical') {
-    sortedTokens.sort((a, b) => {
-      const nameA = tokenObjectKeyName(a, tokenGroups, true, collections)
-      const nameB = tokenObjectKeyName(b, tokenGroups, true, collections)
-      return nameA.localeCompare(nameB) || tokenKeySegments(a).join('.').localeCompare(tokenKeySegments(b).join('.'), undefined, { numeric: true })
-    })
-  }
+  const sortedTokens = sortTokens(tokens, tokenGroups, collections, (a, b) =>
+    tokenKeySegments(a).join('.').localeCompare(tokenKeySegments(b).join('.'), undefined, { numeric: true })
+  )
 
   // Initialize the root object that will contain all processed tokens
   const tokenObject: any = {}

@@ -10,23 +10,34 @@ type NameReferences = (token: Token, nameReference: (reference: Token) => void) 
 
 let namedCollections: Array<DesignSystemCollection> = []
 const uniqueNames = new Map<string, string>()
-/** Per output file, the names that 2.8.0 gave to the file's tokens and to the tokens that they reference */
-const defaultOrderNamesByFile = new Map<string, Map<string, string>>()
+/** Per output file, the names that 2.8.0 gave to the tokens that the file's base values reference */
+const referenceNamesByFile = new Map<string, Map<string, string>>()
 const filesByKey = new Map<string, Set<string>>()
 
-/** Names every token of this export. Every key and reference uses these names */
-export function nameTokens(
-  baseTokens: Array<Token>,
-  collections: Array<DesignSystemCollection>,
-  references: NameReferences
-): void {
+/**
+ * Names every token of this export. Every key and reference uses these names. `sortedTokens` holds the base tokens in
+ * the order that the files write them
+ */
+export function nameTokens({ baseTokens, sortedTokens, collections, nameReferences }: {
+  baseTokens: Array<Token>
+  sortedTokens: Array<Token>
+  collections: Array<DesignSystemCollection>
+  nameReferences: NameReferences
+}): void {
   namedCollections = collections
   uniqueNames.clear()
-  defaultOrderNamesByFile.clear()
+  referenceNamesByFile.clear()
   filesByKey.clear()
-  new Set(baseTokens.map(outputFile)).forEach((file) =>
-    nameFileTokens(file, baseTokens.filter((token) => outputFile(token) === file), references)
-  )
+  new Set(baseTokens.map(outputFile)).forEach((file) => {
+    const tokens = baseTokens.filter((token) => outputFile(token) === file)
+    const names = namesInOrder(tokens, nameReferences)
+    tokens.forEach((token) => {
+      uniqueNames.set(token.id, names.get(token.id)!)
+      filesByKey.set(tokenKey(token), (filesByKey.get(tokenKey(token)) ?? new Set()).add(file))
+    })
+    referenceNamesByFile.set(file, namesInOrder(sortedTokens.filter((token) => outputFile(token) === file), nameReferences))
+  })
+  renameLostTokens(baseTokens)
 }
 
 function codeSafe(name: string): string {
@@ -49,7 +60,10 @@ function pathSegments(token: Token): Array<string> {
 }
 
 /** Global prefix, type prefix, collection, group path and `name` */
-function keySegments(token: Token, name: string, typePrefix = codeSafe(getTokenPrefix(token.tokenType))): Array<string> {
+function keySegments(
+  token: Token,
+  { name, typePrefix = codeSafe(getTokenPrefix(token.tokenType)) }: { name: string; typePrefix?: string }
+): Array<string> {
   const globalPrefix = exportConfiguration.globalNamePrefix
   const collection = collectionName(token)
   return [
@@ -61,24 +75,24 @@ function keySegments(token: Token, name: string, typePrefix = codeSafe(getTokenP
   ]
 }
 
-function keyText(token: Token, name: string): string {
-  return keySegments(token, name).join('.')
+export function tokenKeySegments(token: Token): Array<string> {
+  return keySegments(token, { name: uniqueNames.get(token.id)! })
 }
 
-export function tokenKeySegments(token: Token): Array<string> {
-  return keySegments(token, uniqueNames.get(token.id)!)
+function tokenKey(token: Token): string {
+  return tokenKeySegments(token).join('.')
 }
 
 /**
  * The segments of a reference: the key of the referenced token. When two files write that key, a merged build could
- * resolve it to either token, so a reference from another file keeps the text that 2.8.0 wrote
+ * resolve it to either token, so a reference that another file's base values hold keeps the text that 2.8.0 wrote
  */
 export function referenceSegments({ reference, referringToken }: { reference: Token; referringToken: Token }): Array<string> {
   const referringFile = outputFile(referringToken)
-  const name = defaultOrderNamesByFile.get(referringFile)?.get(reference.id)
-  const isKeyInTwoFiles = filesByKey.get(tokenKeySegments(reference).join('.'))!.size > 1
+  const name = referenceNamesByFile.get(referringFile)?.get(reference.id)
+  const isKeyInTwoFiles = filesByKey.get(tokenKey(reference))!.size > 1
   return name && isKeyInTwoFiles && referringFile !== outputFile(reference)
-    ? keySegments(reference, name, getTokenPrefix(reference.tokenType))
+    ? keySegments(reference, { name, typePrefix: getTokenPrefix(reference.tokenType) })
     : tokenKeySegments(reference)
 }
 
@@ -87,8 +101,8 @@ function outputFile(token: Token): string {
   return exportConfiguration.fileStructure === FileStructure.SingleFile ? '' : token.tokenType
 }
 
-/** Names tokens in their order as 2.8.0's "Default order" did: each token's references at their group path, then the token at its key level */
-function defaultOrderNames(tokens: Array<Token>, nameReferences: NameReferences): Map<string, string> {
+/** Names a file's tokens in their order as 2.8.0 did: each token's references at their group path, then the token at its key level */
+function namesInOrder(tokens: Array<Token>, nameReferences: NameReferences): Map<string, string> {
   const tracker = new TokenNameTracker()
   const names = new Map<string, string>()
   const name = (token: Token, level: Array<string>) => {
@@ -102,30 +116,23 @@ function defaultOrderNames(tokens: Array<Token>, nameReferences: NameReferences)
   return names
 }
 
-function nameFileTokens(file: string, tokens: Array<Token>, nameReferences: NameReferences): void {
-  const names = defaultOrderNames(tokens, nameReferences)
-  defaultOrderNamesByFile.set(file, names)
-  const tokensByKey = tokens.reduce<Map<string, Array<Token>>>((byKey, token) => {
-    const key = keyText(token, names.get(token.id)!)
-    return byKey.set(key, [...(byKey.get(key) ?? []), token])
-  }, new Map())
-  const heldKeys = new Set(tokensByKey.keys())
-
-  // When tokens share a key, the last token in `tokens` keeps it, because 2.8.0 wrote it over the others. Each other token takes the lowest free suffix
-  tokensByKey.forEach((sharing) => {
-    const keeper = sharing[sharing.length - 1]
-    uniqueNames.set(keeper.id, names.get(keeper.id)!)
-    sharing.slice(0, -1).forEach((token) => {
-      const name = codeSafe(token.name).replace(/^_/, '')
-      let suffix = 1
-      while (heldKeys.has(keyText(token, `${name}_${suffix}`))) {
+/**
+ * When tokens of one file share a key, the last one keeps it, because 2.8.0 wrote it over the others. Each other token
+ * takes the lowest suffix that gives a key that no file writes
+ */
+function renameLostTokens(tokens: Array<Token>): void {
+  const fileAndKey = (token: Token) => `${outputFile(token)} ${tokenKey(token)}`
+  const keeperIds = new Map(tokens.map((token) => [fileAndKey(token), token.id]))
+  tokens
+    .filter((token) => keeperIds.get(fileAndKey(token)) !== token.id)
+    .forEach((token) => {
+      let suffix = 0
+      do {
         suffix++
-      }
-      heldKeys.add(keyText(token, `${name}_${suffix}`))
-      uniqueNames.set(token.id, `${name}_${suffix}`)
+        uniqueNames.set(token.id, `${codeSafe(token.name).replace(/^_/, '')}_${suffix}`)
+      } while (filesByKey.has(tokenKey(token)))
+      filesByKey.set(tokenKey(token), new Set([outputFile(token)]))
     })
-  })
-  heldKeys.forEach((key) => filesByKey.set(key, (filesByKey.get(key) ?? new Set()).add(file)))
 }
 
 /**

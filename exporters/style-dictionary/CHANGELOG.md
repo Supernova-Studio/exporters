@@ -8,12 +8,13 @@ All the updates to this exporter are documented in this file.
 - "Alphabetical" sorting now changes only the order of tokens. Tokens that share a name get the same `_1` and `_2` as with "Default order".
 - Theme files use the same keys as the base file, and with "Apply themes directly" each key belongs to the same token as in an export without themes.
 - A reference writes the type prefix the same way as the key. In the default "Kebab case", `{lineHeight.body}` is now `{line-height.body}`. References to font size, line height, letter spacing, border radius and other types with two-word prefixes no longer point to keys that do not exist.
-- With "Separate files by type", a reference to a token in another type's file now uses that token's key, such as `{color.brand_1}` instead of `{color.brand}`. When "Use token type prefixes" is off or two types share one custom prefix, two files can write the same key. A reference from another file to such a key is written the same way as in 2.8.0.
+- With "Separate files by type", a reference to a token in another type's file now uses that token's key, such as `{color.brand_1}` instead of `{color.brand}`. When "Use token type prefixes" is off or two types share one custom prefix, two files can write the same key. A reference from another file to such a key keeps its 2.8.0 text, so it can still point to a key that does not exist.
 
 ### ⚠️ Keys that can change
 With "Default order" and no themes, every key that 2.8.0 wrote keeps its name and its token. A build that reads any of the following needs updating:
 - References: the type prefix with each option of "Token name format" except "Camel case" with the default prefixes, and the `_1`, `_2` on a reference to a token in another type's file
-- Which of the tokens with the same name gets `_1` or `_2`: with "Alphabetical" sorting, in theme files, and with "Apply themes directly". When "Alphabetical" is used with "Single combined file", tokens of different types can swap them too. For example, `font-size.heading.h1` can become `font-size.heading.h1_1`.
+- The `_1`, `_2` of tokens with the same name in theme files and with "Apply themes directly": they can move from one of these tokens to another
+- The `_1`, `_2` of tokens with the same name with "Alphabetical" sorting: they now follow "Default order". With "Single combined file", they can also move between tokens of different types. For example, `font-size.heading.h1` can become `font-size.heading.h1_1`. With "Separate files by type", a token that shares its name with a token that the file references can gain or lose its `_1`. For example, `typography.heading.h1` can become `typography.heading.h1_1` next to a typography token that uses `font-size.heading.h1`.
 
 ## 2.8.0 - 2026-12-02
 

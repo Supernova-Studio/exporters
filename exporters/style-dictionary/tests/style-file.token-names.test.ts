@@ -50,14 +50,14 @@ const collections = [
 type FileOptions = { baseTokens?: Array<Token>; themePath?: string; theme?: TokenTheme }
 
 const typeFile = (type: TokenType | typeof EASING_TOKEN_TYPE, tokens: Array<Token>, options: FileOptions = {}) => {
-  nameBaseTokens(options.baseTokens ?? tokens, collections)
+  nameBaseTokens(options.baseTokens ?? tokens, [], collections)
   return JSON.parse(
     styleOutputFile(type as TokenType, tokens, [], options.themePath, options.theme, collections)!.content
   )
 }
 
 const singleFile = (tokens: Array<Token>) => {
-  nameBaseTokens(tokens, collections)
+  nameBaseTokens(tokens, [], collections)
   return JSON.parse(combinedStyleOutputFile(tokens, [], "", undefined, collections)!.content)
 }
 
@@ -425,7 +425,7 @@ describe("Tokens of different types with one path and name", () => {
     [FileStructure.SingleFile, "h1_1"],
     [FileStructure.SeparateByType, "h1"]
   ])(
-    "with type prefixes off, file structure %s writes the line height under %s and writes the references as 2.8.0 did",
+    "with type prefixes off, file structure %s writes the line height under %s and writes the references as 2.8.0 did, even to a key that no file has",
     (fileStructure, lineHeightKey) => {
       useConfig({ tokenNameStructure: TokenNameStructure.PathAndName, useTokenTypePrefixes: false, fileStructure })
       const tokens = [heading, fontSize, lineHeight]
@@ -439,7 +439,7 @@ describe("Tokens of different types with one path and name", () => {
     }
   )
 
-  test("with type prefixes off, a reference to a token in the same file uses that token's key, although another file writes the same key", () => {
+  test("with type prefixes off, a token that 2.8.0 lost gets a key that no other file writes", () => {
     useConfig({ useTokenTypePrefixes: false })
     const lineHeights = ["local", "remote"].map((group) => dimension(`lh-${group}`, TokenType.lineHeight, [group], "h1", 40))
     const local = dimension("fs-local", TokenType.fontSize, ["local"], "h1", 1)
@@ -451,7 +451,19 @@ describe("Tokens of different types with one path and name", () => {
     })
     const tokens = [...lineHeights, alias, local, remote]
     expect(Object.keys(typeFile(TokenType.lineHeight, tokens))).toEqual(["h1", "h1_1"])
-    expect(values(typeFile(TokenType.fontSize, tokens))).toEqual({ alias: "{h1_1}", h1_1: "1px", h1: "2px" })
+    expect(values(typeFile(TokenType.fontSize, tokens))).toEqual({ alias: "{h1_2}", h1_2: "1px", h1: "2px" })
+  })
+
+  test("with type prefixes off and alphabetical sorting, a reference to a key that two files write keeps the text of the 2.8.0 sort order", () => {
+    useConfig({
+      tokenNameStructure: TokenNameStructure.PathAndName,
+      useTokenTypePrefixes: false,
+      tokenSortOrder: TokenSortOrder.Alphabetical
+    })
+    const tokens = [fontSize, lineHeight, typography("zz", [], "zz", { fontSize }), typography("aa", [], "aa", { lineHeight })]
+    const exported = typeFile(TokenType.typography, tokens)
+    expect(exported.aa.value).toContain("{heading.h1}")
+    expect(exported.zz.value).toContain("{heading.h1_1}")
   })
 
   test("with type prefixes off, a reference to a key that two files write still contains the collection name", () => {
@@ -487,7 +499,19 @@ describe("Tokens of different types with one path and name", () => {
       expect(values(typeFile(TokenType.lineHeight, tokens).size.heading)).toEqual({ h1: "40px" })
     })
 
-    test("a reference to a key that two files write has the same text as in 2.8.0", () => {
+    test("a reference in the same file uses the key, although another file writes it too", () => {
+      useConfig({ ...sharedPrefix, tokenNameStyle: StringCase.constantCase })
+      const bodySize = dimension("fs-body", TokenType.fontSize, [], "body", 14)
+      const bodyHeight = dimension("lh-body", TokenType.lineHeight, [], "body", 20)
+      const alias = token("fs-alias", TokenType.fontSize, [], "alias", {
+        measure: 14,
+        unit: Unit.pixels,
+        referencedTokenId: bodySize.id
+      })
+      expect(typeFile(TokenType.fontSize, [bodySize, bodyHeight, alias]).SIZE.ALIAS.value).toBe("{SIZE.BODY}")
+    })
+
+    test("a reference from another file to a key that two files write keeps the 2.8.0 text, which no file has as a key", () => {
       useConfig({ ...sharedPrefix, tokenNameStyle: StringCase.constantCase })
       const bodySize = dimension("fs-body", TokenType.fontSize, [], "body", 14)
       const bodyHeight = dimension("lh-body", TokenType.lineHeight, [], "body", 20)
