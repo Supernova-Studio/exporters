@@ -447,7 +447,14 @@ describe("Tokens of different types with one path and name", () => {
     const alias = dimension("fs-alias", TokenType.fontSize, [], "alias", 1, local)
     const tokens = [...lineHeights, alias, local, remote]
     expect(Object.keys(typeFile(TokenType.lineHeight, tokens))).toEqual(["h1", "h1_1"])
-    expect(values(typeFile(TokenType.fontSize, tokens))).toEqual({ alias: "{h1_2}", h1_2: "1px", h1: "2px" })
+    expect(values(typeFile(TokenType.fontSize, tokens))).toEqual({ alias: "{h1_4}", h1_4: "1px", h1: "2px" })
+  })
+
+  test("with type prefixes off, a token that 2.8.0 lost does not take the missing key that a reference points to", () => {
+    useConfig({ tokenNameStructure: TokenNameStructure.PathAndName, useTokenTypePrefixes: false })
+    const tokens = [dimension("fs-upper", TokenType.fontSize, ["heading"], "H1", 1), fontSize, lineHeight, heading]
+    expect(typeFile(TokenType.typography, tokens).heading.h1_2.value).toContain("{heading.h1_1}")
+    expect(values(typeFile(TokenType.fontSize, tokens).heading)).toEqual({ h1: "32px", h1_4: "1px" })
   })
 
   test("with type prefixes off and alphabetical sorting, a reference to a key that two files write keeps the text of the 2.8.0 sort order", () => {
