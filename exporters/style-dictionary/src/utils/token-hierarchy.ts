@@ -10,6 +10,9 @@ type NameReferences = (token: Token, nameReference: (reference: Token) => void) 
 
 let namedCollections: Array<DesignSystemCollection> = []
 const uniqueNames = new Map<string, string>()
+/** Per output file, the names that 2.8.0 gave to the file's tokens and to the tokens that they reference */
+const defaultOrderNamesByFile = new Map<string, Map<string, string>>()
+const filesByKey = new Map<string, Set<string>>()
 
 /** Names every token of this export. Every key and reference uses these names */
 export function nameTokens(
@@ -19,8 +22,10 @@ export function nameTokens(
 ): void {
   namedCollections = collections
   uniqueNames.clear()
-  new Set(baseTokens.map(namingGroup)).forEach((group) =>
-    nameGroup(baseTokens.filter((token) => namingGroup(token) === group), references)
+  defaultOrderNamesByFile.clear()
+  filesByKey.clear()
+  new Set(baseTokens.map(outputFile)).forEach((file) =>
+    nameFile(file, baseTokens.filter((token) => outputFile(token) === file), references)
   )
 }
 
@@ -43,38 +48,51 @@ function pathSegments(token: Token): Array<string> {
   return exportConfiguration.tokenNameStructure === TokenNameStructure.NameOnly ? [] : groupPathSegments(token)
 }
 
-function typePrefixSegment(token: Token): string {
-  return codeSafe(getTokenPrefix(token.tokenType))
-}
-
-/** The key segments after the global prefix: type prefix, collection, group path and `name` */
-function keyWithoutGlobalPrefix(token: Token, name: string): Array<string> {
-  const prefix = typePrefixSegment(token)
-  const collection = collectionName(token)
-  return [...(prefix ? [prefix] : []), ...(collection ? [codeSafe(collection)] : []), ...pathSegments(token), name]
-}
-
-/** The segments of a token's key. A reference to the token joins them with dots */
-export function tokenKeySegments(token: Token): Array<string> {
+/** Global prefix, type prefix, collection, group path and `name` */
+function keySegments(token: Token, name: string, typePrefix = codeSafe(getTokenPrefix(token.tokenType))): Array<string> {
   const globalPrefix = exportConfiguration.globalNamePrefix
-  return [...(globalPrefix ? [codeSafe(globalPrefix)] : []), ...keyWithoutGlobalPrefix(token, uniqueNames.get(token.id)!)]
+  const collection = collectionName(token)
+  return [
+    ...(globalPrefix ? [codeSafe(globalPrefix)] : []),
+    ...(typePrefix ? [typePrefix] : []),
+    ...(collection ? [codeSafe(collection)] : []),
+    ...pathSegments(token),
+    name
+  ]
 }
 
-function namingGroup(token: Token): string {
-  return exportConfiguration.fileStructure === FileStructure.SingleFile ? '' : typePrefixSegment(token)
+function keyText(token: Token, name: string): string {
+  return keySegments(token, name).join('.')
+}
+
+/** The segments of a token's key */
+export function tokenKeySegments(token: Token): Array<string> {
+  return keySegments(token, uniqueNames.get(token.id)!)
+}
+
+/**
+ * The segments of a reference: the key of the referenced token. When two files write that key, a merged build could
+ * resolve it to either token, so a reference from another file stays as 2.8.0 wrote it
+ */
+export function referenceSegments({ reference, referringToken }: { reference: Token; referringToken: Token }): Array<string> {
+  const referringFile = outputFile(referringToken)
+  const name = defaultOrderNamesByFile.get(referringFile)?.get(reference.id)
+  const isKeyInTwoFiles = filesByKey.get(tokenKeySegments(reference).join('.'))!.size > 1
+  return name && isKeyInTwoFiles && referringFile !== outputFile(reference)
+    ? keySegments(reference, name, getTokenPrefix(reference.tokenType))
+    : tokenKeySegments(reference)
+}
+
+/** One file per type, unless all tokens go in a single file */
+function outputFile(token: Token): string {
+  return exportConfiguration.fileStructure === FileStructure.SingleFile ? '' : token.tokenType
 }
 
 /** Names tokens in their order as 2.8.0's "Default order" did: each token's references at their group path, then the token at its key level */
-function defaultOrderNames(
-  tokens: Array<Token>,
-  trackerKey: (token: Token) => string,
-  nameReferences: NameReferences
-): Map<string, string> {
-  const trackers = new Map<string, TokenNameTracker>()
+function defaultOrderNames(tokens: Array<Token>, nameReferences: NameReferences): Map<string, string> {
+  const tracker = new TokenNameTracker()
   const names = new Map<string, string>()
   const name = (token: Token, level: Array<string>) => {
-    const tracker = trackers.get(trackerKey(token)) ?? new TokenNameTracker()
-    trackers.set(trackerKey(token), tracker)
     names.set(token.id, tracker.getSimpleTokenName(token, exportConfiguration.tokenNameStyle, false, level).replace(/^_/, ''))
   }
   tokens.forEach((token) => {
@@ -85,44 +103,30 @@ function defaultOrderNames(
   return names
 }
 
-function keyText(token: Token, name: string): string {
-  return keyWithoutGlobalPrefix(token, name).join('.')
-}
-
-function nameGroup(tokens: Array<Token>, nameReferences: NameReferences): void {
-  // The token that each key held in 2.8.0. 2.8.0 wrote one file per type, unless all tokens went in a single file
-  const files = exportConfiguration.fileStructure === FileStructure.SingleFile
-    ? [tokens]
-    : [...new Set(tokens.map((token) => token.tokenType))].map((type) => tokens.filter((token) => token.tokenType === type))
-  const shownTokenIds = files.reduce<Map<string, string>>((shown, file) => {
-    const names = defaultOrderNames(file, () => '', nameReferences)
-    file.forEach((token) => shown.set(keyText(token, names.get(token.id)!), token.id))
-    return shown
-  }, new Map())
-
-  const names = defaultOrderNames(tokens, typePrefixSegment, nameReferences)
+function nameFile(file: string, tokens: Array<Token>, nameReferences: NameReferences): void {
+  const names = defaultOrderNames(tokens, nameReferences)
+  defaultOrderNamesByFile.set(file, names)
   const tokensByKey = tokens.reduce<Map<string, Array<Token>>>((byKey, token) => {
     const key = keyText(token, names.get(token.id)!)
     return byKey.set(key, [...(byKey.get(key) ?? []), token])
   }, new Map())
   const heldKeys = new Set(tokensByKey.keys())
-  tokens.forEach((token) => uniqueNames.set(token.id, names.get(token.id)!))
 
-  // Tokens that share a key: the one that 2.8.0 showed keeps it, the others take the first free suffix
-  tokensByKey.forEach((sharing, key) => {
-    const keeper = sharing.find((token) => token.id === shownTokenIds.get(key)) ?? sharing[sharing.length - 1]
-    sharing
-      .filter((token) => token !== keeper)
-      .forEach((token) => {
-        const name = codeSafe(token.name).replace(/^_/, '')
-        let suffix = 1
-        while (heldKeys.has(keyText(token, `${name}_${suffix}`))) {
-          suffix++
-        }
-        heldKeys.add(keyText(token, `${name}_${suffix}`))
-        uniqueNames.set(token.id, `${name}_${suffix}`)
-      })
+  // Tokens that share a key: the last one, which 2.8.0 wrote over the others, keeps it, and the others take the first free suffix
+  tokensByKey.forEach((sharing) => {
+    const keeper = sharing[sharing.length - 1]
+    uniqueNames.set(keeper.id, names.get(keeper.id)!)
+    sharing.slice(0, -1).forEach((token) => {
+      const name = codeSafe(token.name).replace(/^_/, '')
+      let suffix = 1
+      while (heldKeys.has(keyText(token, `${name}_${suffix}`))) {
+        suffix++
+      }
+      heldKeys.add(keyText(token, `${name}_${suffix}`))
+      uniqueNames.set(token.id, `${name}_${suffix}`)
+    })
   })
+  heldKeys.forEach((key) => filesByKey.set(key, (filesByKey.get(key) ?? new Set()).add(file)))
 }
 
 /**

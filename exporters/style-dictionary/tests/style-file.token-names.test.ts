@@ -330,6 +330,9 @@ describe("References to another token type", () => {
     const all = [localBrand, remoteBrand, card]
     expect(Object.keys(typeFile(TokenType.color, all).color)).toEqual(["brand", "brand_1"])
     expect(typeFile(TokenType.shadow, all).shadow.card.value).toContain("{color.brand_1}")
+
+    useConfig({ useTokenTypePrefixes: false })
+    expect(typeFile(TokenType.shadow, all).card.value).toContain("{brand_1}")
   })
 
   const primaryA = color("primary-a", ["brand"], "primary", 1, { collectionId: "collection-a" })
@@ -384,53 +387,123 @@ describe("Tokens of different types with one path and name", () => {
   const lineHeight = dimension("lh", TokenType.lineHeight, ["heading"], "h1", 40)
   const heading = typography("ty", ["heading"], "h1", { fontSize, lineHeight })
 
-  test("files per type give every token its own name", () => {
+  test("files per type keep the suffix of the typography, and its references use the keys of the other files", () => {
     useConfig({ tokenNameStructure: TokenNameStructure.PathAndName })
     const tokens = [fontSize, lineHeight, heading]
-    expect(Object.keys(typeFile(TokenType.typography, tokens).typography.heading)).toEqual(["h1"])
     expect(Object.keys(typeFile(TokenType.lineHeight, tokens)["line-height"].heading)).toEqual(["h1"])
-    const value = typeFile(TokenType.typography, tokens).typography.heading.h1.value
-    expect(value).toContain("{font-size.heading.h1}")
-    expect(value).toContain("{line-height.heading.h1}")
+    const exported = typeFile(TokenType.typography, tokens).typography.heading
+    expect(Object.keys(exported)).toEqual(["h1_2"])
+    expect(exported.h1_2.value).toContain("{font-size.heading.h1}")
+    expect(exported.h1_2.value).toContain("{line-height.heading.h1}")
+
+    const withLineHeight = typography("ty", ["heading"], "h1", { lineHeight })
+    expect(Object.keys(typeFile(TokenType.typography, [lineHeight, withLineHeight]).typography.heading)).toEqual(["h1_1"])
   })
 
-  test("a single file gives each type prefix its own suffixes", () => {
+  test("a single file counts the suffixes of all types together", () => {
     useConfig({ tokenNameStructure: TokenNameStructure.PathAndName, fileStructure: FileStructure.SingleFile })
     const brandColor = color("brand-color", [], "brand", 1)
     const brandShadow = shadow("brand-shadow", "brand", brandColor)
     const exported = singleFile([heading, fontSize, lineHeight, brandColor, brandShadow])
-    expect(Object.keys(exported.typography.heading)).toEqual(["h1"])
     expect(Object.keys(exported["font-size"].heading)).toEqual(["h1"])
-    expect(Object.keys(exported["line-height"].heading)).toEqual(["h1"])
+    expect(Object.keys(exported["line-height"].heading)).toEqual(["h1_1"])
+    expect(Object.keys(exported.typography.heading)).toEqual(["h1_2"])
+    expect(exported.typography.heading.h1_2.value).toContain("{line-height.heading.h1_1}")
     expect(Object.keys(exported.color)).toEqual(["brand"])
-    expect(Object.keys(exported.shadow)).toEqual(["brand"])
-    expect(exported.shadow.brand.value).toContain("{color.brand}")
+    expect(Object.keys(exported.shadow)).toEqual(["brand_1"])
+    expect(exported.shadow.brand_1.value).toContain("{color.brand}")
   })
 
-  test.each([FileStructure.SingleFile, FileStructure.SeparateByType])(
-    "with type prefixes off, file structure %s gives the types one set of suffixes",
-    (fileStructure) => {
+  test("alphabetical sorting of a single file keeps the plain key on the type listed first", () => {
+    useConfig({ tokenNameStructure: TokenNameStructure.PathAndName, fileStructure: FileStructure.SingleFile })
+    const exported = bothSortOrders(() => singleFile([lineHeight, fontSize]))
+    expect(values(exported["line-height"].heading)).toEqual({ h1: "40px" })
+    expect(values(exported["font-size"].heading)).toEqual({ h1_1: "32px" })
+  })
+
+  test.each([
+    [FileStructure.SingleFile, "h1_1"],
+    [FileStructure.SeparateByType, "h1"]
+  ])(
+    "with type prefixes off, file structure %s writes the line height under %s and keeps the references of 2.8.0",
+    (fileStructure, lineHeightKey) => {
       useConfig({ tokenNameStructure: TokenNameStructure.PathAndName, useTokenTypePrefixes: false, fileStructure })
       const tokens = [heading, fontSize, lineHeight]
       const exported = (type: TokenType) =>
         fileStructure === FileStructure.SingleFile ? singleFile(tokens) : typeFile(type, tokens)
       expect(exported(TokenType.fontSize).heading.h1.value).toBe("32px")
-      expect(exported(TokenType.lineHeight).heading.h1_1.value).toBe("40px")
+      expect(exported(TokenType.lineHeight).heading[lineHeightKey].value).toBe("40px")
       const value = exported(TokenType.typography).heading.h1_2.value
       expect(value).toContain("{heading.h1}")
       expect(value).toContain("{heading.h1_1}")
     }
   )
 
-  test("customized prefixes that two types share give them one set of suffixes", () => {
-    useConfig({
-      tokenNameStructure: TokenNameStructure.PathAndName,
-      customizeTokenPrefixes: true,
-      tokenPrefixes: { ...DEFAULT_TOKEN_PREFIXES, FontSize: "text", LineHeight: "text" }
+  test("with type prefixes off, a reference within one file uses the final key although another file writes it too", () => {
+    useConfig({ useTokenTypePrefixes: false })
+    const lineHeights = ["local", "remote"].map((group) => dimension(`lh-${group}`, TokenType.lineHeight, [group], "h1", 40))
+    const local = dimension("fs-local", TokenType.fontSize, ["local"], "h1", 1)
+    const remote = dimension("fs-remote", TokenType.fontSize, ["remote"], "h1", 2)
+    const alias = token("fs-alias", TokenType.fontSize, [], "alias", {
+      measure: 1,
+      unit: Unit.pixels,
+      referencedTokenId: local.id
     })
-    const tokens = [fontSize, lineHeight]
-    expect(typeFile(TokenType.fontSize, tokens).text.heading).toEqual({ h1: { value: "32px", type: "text" } })
-    expect(typeFile(TokenType.lineHeight, tokens).text.heading).toEqual({ h1_1: { value: "40px", type: "text" } })
+    const tokens = [...lineHeights, alias, local, remote]
+    expect(Object.keys(typeFile(TokenType.lineHeight, tokens))).toEqual(["h1", "h1_1"])
+    expect(values(typeFile(TokenType.fontSize, tokens))).toEqual({ alias: "{h1_1}", h1_1: "1px", h1: "2px" })
+  })
+
+  test("with type prefixes off, a reference to a key that two files write keeps its collection", () => {
+    useConfig({ tokenNameStructure: TokenNameStructure.CollectionPathAndName, useTokenTypePrefixes: false })
+    const tokens = [fontSize, lineHeight, heading].map((each) => ({ ...each, collectionId: "collection-a" }) as Token)
+    const value = typeFile(TokenType.typography, tokens).a.heading.h1.value
+    expect(value).toContain("{a.heading.h1}")
+    expect(value).toContain("{a.heading.h1_1}")
+  })
+
+  test("with type prefixes off, a theme reference that no base value has uses the key of its token", () => {
+    useConfig({ tokenNameStructure: TokenNameStructure.PathAndName, useTokenTypePrefixes: false })
+    const tightFontSize = dimension("fs-tight", TokenType.fontSize, ["heading"], "h1-tight", 30)
+    const tightLineHeight = dimension("lh-tight", TokenType.lineHeight, ["heading"], "h1-tight", 30)
+    const baseTokens = [lineHeight, tightFontSize, tightLineHeight, typography("ty", [], "title", { lineHeight })]
+    const darkTitle = typography("ty", [], "title", { lineHeight: tightLineHeight })
+    const themed = typeFile(TokenType.typography, [...baseTokens.slice(0, -1), darkTitle], {
+      baseTokens,
+      themePath: "dark",
+      theme: { overriddenTokens: [darkTitle] } as unknown as TokenTheme
+    })
+    expect(themed.title.value).toContain("{heading.h1-tight}")
+  })
+
+  describe("Customized prefixes that two types share", () => {
+    const tokenPrefixes = { ...DEFAULT_TOKEN_PREFIXES, FontSize: "size", LineHeight: "size" }
+    const sharedPrefix = { customizeTokenPrefixes: true, tokenPrefixes }
+
+    test("each file keeps the plain key", () => {
+      useConfig({ ...sharedPrefix, tokenNameStructure: TokenNameStructure.PathAndName })
+      const tokens = [fontSize, lineHeight]
+      expect(values(typeFile(TokenType.fontSize, tokens).size.heading)).toEqual({ h1: "32px" })
+      expect(values(typeFile(TokenType.lineHeight, tokens).size.heading)).toEqual({ h1: "40px" })
+    })
+
+    test("a reference to a key that two files write keeps the prefix and the suffix of 2.8.0", () => {
+      useConfig({ ...sharedPrefix, tokenNameStyle: StringCase.constantCase })
+      const bodySize = dimension("fs-body", TokenType.fontSize, [], "body", 14)
+      const bodyHeight = dimension("lh-body", TokenType.lineHeight, [], "body", 20)
+      const body = typography("ty-body", [], "body", { fontSize: bodySize, lineHeight: bodyHeight })
+      const tokens = [bodySize, bodyHeight, body]
+      const value = typeFile(TokenType.typography, tokens).TYPOGRAPHY.BODY_2.value
+      expect(value).toContain("{size.BODY}")
+      expect(value).toContain("{size.BODY_1}")
+    })
+
+    test("a reference to a key that one file writes uses that key", () => {
+      useConfig(sharedPrefix)
+      const brands = ["local", "remote"].map((group, index) => color(`${group}-brand`, [group], "brand", index + 1))
+      const card = shadow("card", "card", brands[1])
+      expect(typeFile(TokenType.shadow, [...brands, card]).shadow.card.value).toContain("{color.brand_1}")
+    })
   })
 
   test("a single file with Token name only keeps the font size keys when a typography comes first", () => {
@@ -542,7 +615,7 @@ describe("A reference writes the type prefix as the key does", () => {
 
   test("Kebab case writes {line-height.body} and Constant case writes {COLOR.PRIMARY}", () => {
     useConfig({})
-    expect(typeFile(TokenType.typography, tokens).typography.body.value).toContain("{line-height.body}")
+    expect(typeFile(TokenType.typography, tokens).typography.body_1.value).toContain("{line-height.body}")
     useConfig({ tokenNameStyle: StringCase.constantCase })
     expect(typeFile(TokenType.shadow, tokens).SHADOW.CARD.value).toContain("{COLOR.PRIMARY}")
   })

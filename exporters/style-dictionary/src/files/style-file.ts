@@ -14,7 +14,7 @@ import { exportConfiguration } from ".."
 import { tokenObjectKeyName, getTokenPrefix } from "../content/token"
 import { TokenTheme } from "@supernovaio/sdk-exporters"
 import { DEFAULT_STYLE_FILE_NAMES } from "../constants/defaults"
-import { createHierarchicalStructure, deepMerge, nameTokens, tokenKeySegments } from "../utils/token-hierarchy"
+import { createHierarchicalStructure, deepMerge, nameTokens, referenceSegments, tokenKeySegments } from "../utils/token-hierarchy"
 import { ThemeExportStyle } from "../../config"
 import { easingTokenValue } from "../utils/easing-value"
 
@@ -155,11 +155,11 @@ function processTokensToObject(
     tokenObject._comment = exportConfiguration.disclaimer
   }
   
-  const tokenToVariableRef = (t: Token): string => `{${tokenKeySegments(t).join('.')}}`
-
   // Process each token and build the hierarchical structure
   sortedTokens.forEach(token => {
     const name = tokenObjectKeyName(token, tokenGroups, true, collections)
+    const tokenToVariableRef = (reference: Token): string =>
+      `{${referenceSegments({ reference, referringToken: token }).join('.')}}`
 
     // Create the hierarchical object structure for this token
     const hierarchicalObject = createHierarchicalStructure(
