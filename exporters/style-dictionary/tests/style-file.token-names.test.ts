@@ -136,8 +136,8 @@ const shadow = (id: string, name: string, colorRef: Token) =>
     }
   ])
 
-const dimension = (id: string, tokenType: TokenType, path: Array<string>, name: string, measure: number) =>
-  token(id, tokenType, path, name, { measure, unit: Unit.pixels, referencedTokenId: null })
+const dimension = (id: string, tokenType: TokenType, path: Array<string>, name: string, measure: number, ref?: Token) =>
+  token(id, tokenType, path, name, { measure, unit: Unit.pixels, referencedTokenId: ref?.id ?? null })
 
 const typography = (id: string, path: Array<string>, name: string, refs: { fontSize?: Token; lineHeight?: Token }) =>
   token(id, TokenType.typography, path, name, {
@@ -444,11 +444,7 @@ describe("Tokens of different types with one path and name", () => {
     const lineHeights = ["local", "remote"].map((group) => dimension(`lh-${group}`, TokenType.lineHeight, [group], "h1", 40))
     const local = dimension("fs-local", TokenType.fontSize, ["local"], "h1", 1)
     const remote = dimension("fs-remote", TokenType.fontSize, ["remote"], "h1", 2)
-    const alias = token("fs-alias", TokenType.fontSize, [], "alias", {
-      measure: 1,
-      unit: Unit.pixels,
-      referencedTokenId: local.id
-    })
+    const alias = dimension("fs-alias", TokenType.fontSize, [], "alias", 1, local)
     const tokens = [...lineHeights, alias, local, remote]
     expect(Object.keys(typeFile(TokenType.lineHeight, tokens))).toEqual(["h1", "h1_1"])
     expect(values(typeFile(TokenType.fontSize, tokens))).toEqual({ alias: "{h1_2}", h1_2: "1px", h1: "2px" })
@@ -491,6 +487,8 @@ describe("Tokens of different types with one path and name", () => {
   describe("Customized prefixes that two types share", () => {
     const tokenPrefixes = { ...DEFAULT_TOKEN_PREFIXES, FontSize: "size", LineHeight: "size" }
     const sharedPrefix = { customizeTokenPrefixes: true, tokenPrefixes }
+    const bodySize = dimension("fs-body", TokenType.fontSize, [], "body", 14)
+    const bodyHeight = dimension("lh-body", TokenType.lineHeight, [], "body", 20)
 
     test("each file keeps the plain key", () => {
       useConfig({ ...sharedPrefix, tokenNameStructure: TokenNameStructure.PathAndName })
@@ -501,20 +499,12 @@ describe("Tokens of different types with one path and name", () => {
 
     test("a reference in the same file uses the key, although another file writes it too", () => {
       useConfig({ ...sharedPrefix, tokenNameStyle: StringCase.constantCase })
-      const bodySize = dimension("fs-body", TokenType.fontSize, [], "body", 14)
-      const bodyHeight = dimension("lh-body", TokenType.lineHeight, [], "body", 20)
-      const alias = token("fs-alias", TokenType.fontSize, [], "alias", {
-        measure: 14,
-        unit: Unit.pixels,
-        referencedTokenId: bodySize.id
-      })
+      const alias = dimension("fs-alias", TokenType.fontSize, [], "alias", 14, bodySize)
       expect(typeFile(TokenType.fontSize, [bodySize, bodyHeight, alias]).SIZE.ALIAS.value).toBe("{SIZE.BODY}")
     })
 
     test("a reference from another file to a key that two files write keeps the 2.8.0 text, which no file has as a key", () => {
       useConfig({ ...sharedPrefix, tokenNameStyle: StringCase.constantCase })
-      const bodySize = dimension("fs-body", TokenType.fontSize, [], "body", 14)
-      const bodyHeight = dimension("lh-body", TokenType.lineHeight, [], "body", 20)
       const body = typography("ty-body", [], "body", { fontSize: bodySize, lineHeight: bodyHeight })
       const tokens = [bodySize, bodyHeight, body]
       const value = typeFile(TokenType.typography, tokens).TYPOGRAPHY.BODY_2.value

@@ -75,25 +75,25 @@ function keySegments(
   ]
 }
 
-export function tokenKeySegments(token: Token): Array<string> {
+function tokenKeySegments(token: Token): Array<string> {
   return keySegments(token, { name: uniqueNames.get(token.id)! })
 }
 
-function tokenKey(token: Token): string {
+export function tokenKey(token: Token): string {
   return tokenKeySegments(token).join('.')
 }
 
 /**
- * The segments of a reference: the key of the referenced token. When two files write that key, a merged build could
+ * The key that a reference points to: the key of the referenced token. When two files write that key, a merged build could
  * resolve it to either token, so a reference that another file's base values hold keeps the text that 2.8.0 wrote
  */
-export function referenceSegments({ reference, referringToken }: { reference: Token; referringToken: Token }): Array<string> {
+export function referenceKey({ reference, referringToken }: { reference: Token; referringToken: Token }): string {
   const referringFile = outputFile(referringToken)
   const name = referenceNamesByFile.get(referringFile)?.get(reference.id)
   const isKeyInTwoFiles = filesByKey.get(tokenKey(reference))!.size > 1
   return name && isKeyInTwoFiles && referringFile !== outputFile(reference)
-    ? keySegments(reference, { name, typePrefix: getTokenPrefix(reference.tokenType) })
-    : tokenKeySegments(reference)
+    ? keySegments(reference, { name, typePrefix: getTokenPrefix(reference.tokenType) }).join('.')
+    : tokenKey(reference)
 }
 
 /** One file per type, unless all tokens go in a single file */
@@ -126,11 +126,10 @@ function renameLostTokens(tokens: Array<Token>): void {
   tokens
     .filter((token) => keeperIds.get(fileAndKey(token)) !== token.id)
     .forEach((token) => {
-      let suffix = 0
-      do {
-        suffix++
-        uniqueNames.set(token.id, `${codeSafe(token.name).replace(/^_/, '')}_${suffix}`)
-      } while (filesByKey.has(tokenKey(token)))
+      const name = codeSafe(token.name).replace(/^_/, '')
+      for (let suffix = 1; filesByKey.has(tokenKey(token)); suffix++) {
+        uniqueNames.set(token.id, `${name}_${suffix}`)
+      }
       filesByKey.set(tokenKey(token), new Set([outputFile(token)]))
     })
 }

@@ -14,7 +14,7 @@ import { exportConfiguration } from ".."
 import { tokenObjectKeyName, getTokenPrefix } from "../content/token"
 import { TokenTheme } from "@supernovaio/sdk-exporters"
 import { DEFAULT_STYLE_FILE_NAMES } from "../constants/defaults"
-import { createHierarchicalStructure, deepMerge, nameTokens, referenceSegments, tokenKeySegments } from "../utils/token-hierarchy"
+import { createHierarchicalStructure, deepMerge, nameTokens, referenceKey, tokenKey } from "../utils/token-hierarchy"
 import { ThemeExportStyle } from "../../config"
 import { easingTokenValue } from "../utils/easing-value"
 
@@ -119,11 +119,10 @@ function sortTokens(
   if (exportConfiguration.tokenSortOrder !== 'alphabetical') {
     return tokens
   }
-  return [...tokens].sort((a, b) => {
-    const nameA = tokenObjectKeyName(a, tokenGroups, true, collections)
-    const nameB = tokenObjectKeyName(b, tokenGroups, true, collections)
-    return nameA.localeCompare(nameB) || compareSameName(a, b)
-  })
+  const sortNames = new Map(tokens.map((token) => [token.id, tokenObjectKeyName(token, tokenGroups, true, collections)]))
+  return [...tokens].sort(
+    (a, b) => sortNames.get(a.id)!.localeCompare(sortNames.get(b.id)!) || compareSameName(a, b)
+  )
 }
 
 /**
@@ -162,7 +161,7 @@ function processTokensToObject(
   const mappedTokens = new Map((allTokens || tokens).map((token) => [token.id, token]))
 
   const sortedTokens = sortTokens(tokens, tokenGroups, collections, (a, b) =>
-    tokenKeySegments(a).join('.').localeCompare(tokenKeySegments(b).join('.'), undefined, { numeric: true })
+    tokenKey(a).localeCompare(tokenKey(b), undefined, { numeric: true })
   )
 
   // Initialize the root object that will contain all processed tokens
@@ -178,7 +177,7 @@ function processTokensToObject(
   sortedTokens.forEach(token => {
     const name = tokenObjectKeyName(token, tokenGroups, true, collections)
     const tokenToVariableRef = (reference: Token): string =>
-      `{${referenceSegments({ reference, referringToken: token }).join('.')}}`
+      `{${referenceKey({ reference, referringToken: token })}}`
 
     // Create the hierarchical object structure for this token
     const hierarchicalObject = createHierarchicalStructure(
