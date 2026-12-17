@@ -77,8 +77,8 @@ export function tokenKey(token: Token): string {
 
 /**
  * The key that a reference points to: the key of the referenced token. When two files write that key, a merged build could
- * resolve it to either token, so a reference from another file keeps the text that 2.8.0 wrote. `fileNames` returns the
- * names that 2.8.0 gave to the tokens of the file that holds the reference, and to the tokens that they reference
+ * resolve it to either token, so a reference from another file keeps the text that 2.8.0 wrote. `fileNames` maps
+ * token ids to 2.8.0 names, for the tokens of the file that holds the reference and the tokens that they reference
  */
 export function referenceKey({ reference, referringToken, fileNames }: {
   reference: Token
@@ -135,7 +135,7 @@ function renameLostTokens(tokens: Array<Token>): void {
     .forEach((token) => {
       const sameName = tokensByPathAndName.get(pathAndName(token))!
       const samePrefix = sameName.filter((other) => typePrefix(other) === typePrefix(token))
-      // A reference that keeps its 2.8.0 text can end in any number below the count of tokens, of every type, with this path and name
+      // The suffix in a reference that keeps its 2.8.0 text is lower than the count of tokens, of every type, with this path and name
       const firstSuffix = new Set(samePrefix.map(outputFile)).size > 1 ? sameName.length : 1
       for (let suffix = firstSuffix; isTaken(tokenKey(token)); suffix++) {
         uniqueNames.set(token.id, `${plainName(token)}_${suffix}`)
