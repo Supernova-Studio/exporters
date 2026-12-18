@@ -1,121 +1,154 @@
-import { TokenType, Token } from "@supernovaio/sdk-exporters"
+import { Token } from "@supernovaio/sdk-exporters"
 import { DesignSystemCollection } from '@supernovaio/sdk-exporters/build/sdk-typescript/src/model/base/SDKDesignSystemCollection'
 import { NamingHelper, TokenNameTracker } from "@supernovaio/export-utils"
 import { exportConfiguration } from ".."
 import { getTokenPrefix } from "../content/token"
+import { FileStructure, TokenNameStructure } from "../../config"
 
-// Create a single instance of the tracker for consistent name generation
-const tokenNameTracker = new TokenNameTracker()
+/** Names the references of a token by computing its value, with `nameReference` called for each referenced token */
+export type NameReferences = (token: Token, nameReference: (reference: Token) => void) => void
 
-/**
- * Reset the name tracking between file generations
- */
-export function resetNameTracking(): void {
-  tokenNameTracker.reset()
+let namedCollections: Array<DesignSystemCollection> = []
+const uniqueNames = new Map<string, string>()
+const filesByKey = new Map<string, Set<string>>()
+
+/** Names every token of this export, for its key and for the references to it */
+export function nameTokens(
+  baseTokens: Array<Token>,
+  collections: Array<DesignSystemCollection>,
+  nameReferences: NameReferences
+): void {
+  namedCollections = collections
+  uniqueNames.clear()
+  filesByKey.clear()
+  new Set(baseTokens.map(outputFile)).forEach((file) => {
+    const tokens = baseTokens.filter((token) => outputFile(token) === file)
+    const names = namesInOrder(tokens, nameReferences)
+    tokens.forEach((token) => {
+      uniqueNames.set(token.id, names.get(token.id)!)
+      filesByKey.set(tokenKey(token), (filesByKey.get(tokenKey(token)) ?? new Set()).add(file))
+    })
+  })
+  renameLostTokens(baseTokens)
 }
 
-/**
- * Processes a token name according to our rules using TokenNameTracker
- */
-export function processTokenName(
-  token: Token, 
-  path: string[] = [],
-  collections: Array<DesignSystemCollection> = []
-): string {
-  // Get name from TokenNameTracker
-  let tokenName = tokenNameTracker.getSimpleTokenName(
-    token,
-    exportConfiguration.tokenNameStyle,
-    false,
-    path
-  )
+function codeSafe(name: string): string {
+  return NamingHelper.codeSafeVariableName(name, exportConfiguration.tokenNameStyle)
+}
 
-  // Remove leading underscore from any token name
-  if (tokenName.startsWith('_')) {
-    tokenName = tokenName.slice(1)
+function groupPathSegments(token: Token): Array<string> {
+  return (token.tokenPath || []).filter((segment) => segment && segment.trim().length > 0).map(codeSafe)
+}
+
+function collectionName(token: Token): string | null {
+  if (exportConfiguration.tokenNameStructure !== TokenNameStructure.CollectionPathAndName || !token.collectionId) {
+    return null
   }
-
-  return tokenName
+  return namedCollections.find((collection) => collection.persistentId === token.collectionId)?.name ?? null
 }
 
-/**
- * Converts a token's full path and name into a hierarchical object structure
- * First level is always the type prefix (e.g. 'color')
- * Middle levels come from path segments
- * Last level is the token name
- */
-export function createHierarchicalStructure(
-  path: string[] | undefined, 
-  name: string, 
-  value: any,
+function pathSegments(token: Token): Array<string> {
+  return exportConfiguration.tokenNameStructure === TokenNameStructure.NameOnly ? [] : groupPathSegments(token)
+}
+
+/** Global prefix, type prefix, collection, group path and `name` */
+function keySegments(
   token: Token,
-  collections: Array<DesignSystemCollection> = []
-): any {
-  // Get collection name if needed for collection-based token organization
-  let collectionSegment: string | null = null
-  if (exportConfiguration.tokenNameStructure === 'collectionPathAndName' && token.collectionId) {
-    const collection = collections.find(c => c.persistentId === token.collectionId)
-    collectionSegment = collection?.name ?? null
-  }
-
-  // First level is always the type prefix (e.g., 'color', 'typography')
-  const prefix = NamingHelper.codeSafeVariableName(
-    getTokenPrefix(token.tokenType),
-    exportConfiguration.tokenNameStyle
-  )
-
-  // Build the initial segments array with global prefix (if any) and type prefix
-  const segments = [
-    ...(exportConfiguration.globalNamePrefix ? 
-      [NamingHelper.codeSafeVariableName(exportConfiguration.globalNamePrefix, exportConfiguration.tokenNameStyle)] : 
-      []),
-    ...(prefix ? [prefix] : [])
+  { name, typePrefix = codeSafe(getTokenPrefix(token.tokenType)) }: { name: string; typePrefix?: string }
+): Array<string> {
+  const globalPrefix = exportConfiguration.globalNamePrefix
+  const collection = collectionName(token)
+  return [
+    ...(globalPrefix ? [codeSafe(globalPrefix)] : []),
+    ...(typePrefix ? [typePrefix] : []),
+    ...(collection ? [codeSafe(collection)] : []),
+    ...pathSegments(token),
+    name
   ]
+}
 
-  // Add collection to the output path if present
-  if (collectionSegment) {
-    segments.push(NamingHelper.codeSafeVariableName(collectionSegment, exportConfiguration.tokenNameStyle))
+function tokenKeySegments(token: Token): Array<string> {
+  return keySegments(token, { name: uniqueNames.get(token.id)! })
+}
+
+export function tokenKey(token: Token): string {
+  return tokenKeySegments(token).join('.')
+}
+
+/**
+ * The key that a reference points to: the key of the referenced token. When two files write that key, a merged build could
+ * resolve it to either token, so a reference from another file keeps the text that 2.8.0 wrote. `fileNames` maps
+ * token ids to 2.8.0 names, for the tokens of the file that holds the reference and the tokens that they reference
+ */
+export function referenceKey({ reference, referringToken, fileNames }: {
+  reference: Token
+  referringToken: Token
+  fileNames: () => Map<string, string>
+}): string {
+  const isKeyInTwoFiles = filesByKey.get(tokenKey(reference))!.size > 1
+  return isKeyInTwoFiles && outputFile(referringToken) !== outputFile(reference)
+    ? keySegments(reference, {
+        name: fileNames().get(reference.id)!,
+        typePrefix: getTokenPrefix(reference.tokenType)
+      }).join('.')
+    : tokenKey(reference)
+}
+
+/** One file per type, unless all tokens go in a single file */
+function outputFile(token: Token): string {
+  return exportConfiguration.fileStructure === FileStructure.SingleFile ? '' : token.tokenType
+}
+
+/** Names a file's tokens in their order as 2.8.0 did: the tokens that a token references at their group path, then the token itself at its key level */
+export function namesInOrder(tokens: Array<Token>, nameReferences: NameReferences): Map<string, string> {
+  const tracker = new TokenNameTracker()
+  const names = new Map<string, string>()
+  const name = (token: Token, level: Array<string>) => {
+    names.set(token.id, tracker.getSimpleTokenName(token, exportConfiguration.tokenNameStyle, false, level).replace(/^_/, ''))
   }
+  tokens.forEach((token) => {
+    nameReferences(token, (reference) => name(reference, groupPathSegments(reference)))
+    const collection = collectionName(token)
+    name(token, [...(collection ? [collection] : []), ...pathSegments(token)])
+  })
+  return names
+}
 
-  // Create path segments array for name uniqueness checking
-  // We include the collection name here so tokens with the same path in different collections
-  // don't get treated as duplicates
-  const pathSegments = [
-    // Collection name (if any) becomes part of the uniqueness check
-    ...(collectionSegment ? [collectionSegment] : []),
-    // Regular path segments are included unless nameOnly structure is selected
-    ...(exportConfiguration.tokenNameStructure !== 'nameOnly'
-      ? (path || [])
-          .filter(segment => segment && segment.trim().length > 0)
-          .map(segment => NamingHelper.codeSafeVariableName(segment, exportConfiguration.tokenNameStyle))
-      : [])
-  ]
+/**
+ * When tokens of one file share a key, the last one keeps it, because 2.8.0 wrote it over the others. Each other token
+ * gets a suffix, so that its new key is not the key of any token or group in any file
+ */
+function renameLostTokens(tokens: Array<Token>): void {
+  const fileAndKey = (token: Token) => `${outputFile(token)} ${tokenKey(token)}`
+  const isTaken = (key: string) =>
+    filesByKey.has(key) || [...filesByKey.keys()].some((otherKey) => otherKey.startsWith(`${key}.`))
+  const plainName = (token: Token) => codeSafe(token.name).replace(/^_/, '')
+  const pathAndName = (token: Token) => [...pathSegments(token), plainName(token)].join('.')
+  const typePrefix = (token: Token) => codeSafe(getTokenPrefix(token.tokenType))
+  const tokensByPathAndName = tokens.reduce((byName, token) => {
+    const key = pathAndName(token)
+    return byName.set(key, [...(byName.get(key) ?? []), token])
+  }, new Map<string, Array<Token>>())
+  const keeperIds = new Map(tokens.map((token) => [fileAndKey(token), token.id]))
+  tokens
+    .filter((token) => keeperIds.get(fileAndKey(token)) !== token.id)
+    .forEach((token) => {
+      const sameName = tokensByPathAndName.get(pathAndName(token))!
+      const samePrefix = sameName.filter((other) => typePrefix(other) === typePrefix(token))
+      // The suffix in a reference that keeps its 2.8.0 text is lower than the count of tokens, of every type, with this path and name
+      const firstSuffix = new Set(samePrefix.map(outputFile)).size > 1 ? sameName.length : 1
+      for (let suffix = firstSuffix; isTaken(tokenKey(token)); suffix++) {
+        uniqueNames.set(token.id, `${plainName(token)}_${suffix}`)
+      }
+      filesByKey.set(tokenKey(token), new Set([outputFile(token)]))
+    })
+}
 
-  // Add path segments to the output structure
-  // We don't include collection here since it was already added above
-  if (exportConfiguration.tokenNameStructure !== 'nameOnly') {
-    segments.push(
-      ...(path || [])
-        .filter(segment => segment && segment.trim().length > 0)
-        .map(segment => NamingHelper.codeSafeVariableName(segment, exportConfiguration.tokenNameStyle))
-    )
-  }
-
-  // Generate a unique token name that considers the collection context
-  // This ensures we only add numbering (_1, _2) when there are actual conflicts
-  // within the same collection path
-  const tokenName = tokenNameTracker.getSimpleTokenName(
-    token,
-    exportConfiguration.tokenNameStyle,
-    false,
-    pathSegments
-  )
-
-  // Add the unique token name as the final segment, removing any leading underscore
-  segments.push(tokenName.replace(/^_/, ''))
-
-  // Build the nested object structure from the segments
-  return segments.reduceRight((nestedValue, segment) => ({
+/**
+ * Converts a token's key segments into a nested object that holds the value
+ */
+export function createHierarchicalStructure(token: Token, value: any): any {
+  return tokenKeySegments(token).reduceRight((nestedValue, segment) => ({
     [segment]: nestedValue
   }), value)
 }

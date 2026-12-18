@@ -11,12 +11,11 @@ import {
 import { OutputTextFile, Token, TokenGroup, TokenType } from "@supernovaio/sdk-exporters"
 import { DesignSystemCollection } from '@supernovaio/sdk-exporters/build/sdk-typescript/src/model/base/SDKDesignSystemCollection'
 import { exportConfiguration } from ".."
-import { tokenObjectKeyName, resetTokenNameTracking, getTokenPrefix } from "../content/token"
+import { tokenObjectKeyName, getTokenPrefix } from "../content/token"
 import { TokenTheme } from "@supernovaio/sdk-exporters"
 import { DEFAULT_STYLE_FILE_NAMES } from "../constants/defaults"
-import { createHierarchicalStructure, deepMerge, processTokenName } from "../utils/token-hierarchy"
-import { NamingHelper } from "@supernovaio/export-utils"
-import { ThemeExportStyle, TokenNameStructure } from "../../config"
+import { createHierarchicalStructure, deepMerge, namesInOrder, NameReferences, nameTokens, referenceKey, tokenKey } from "../utils/token-hierarchy"
+import { ThemeExportStyle } from "../../config"
 import { easingTokenValue } from "../utils/easing-value"
 
 /**
@@ -67,12 +66,63 @@ function createTokenValue(
   }
 }
 
+/** The Style Dictionary value and type of a token, with references written by `tokenToVariableRef` */
+function tokenValueAndType(
+  token: Token,
+  mappedTokens: Map<string, Token>,
+  tokenToVariableRef: (token: Token) => string
+): { value: string | number[]; type: string } {
+  return token.tokenType === EASING_TOKEN_TYPE
+    ? easingTokenValue(token as EasingToken, mappedTokens, tokenToVariableRef)
+    : {
+        // Convert token to CSS-compatible value, handling references and formatting
+        value: CSSHelper.tokenToCSS(token, mappedTokens, {
+          allowReferences: exportConfiguration.useReferences,
+          decimals: exportConfiguration.colorPrecision,
+          colorFormat: exportConfiguration.colorFormat,
+          forceRemUnit: exportConfiguration.forceRemUnit,
+          remBase: exportConfiguration.remBase,
+          tokenToVariableRef
+        }).replace(/['"]/g, ""),
+        // Get the token type, forcing a return value even when prefixes are disabled
+        type: getTokenPrefix(token.tokenType, true)
+      }
+}
+
+/** Gives every token its key before any file is written, from the base tokens and the references in their values */
+export function nameBaseTokens(baseTokens: Array<Token>, collections: Array<DesignSystemCollection>): void {
+  nameTokens(baseTokens, collections, referencesIn(new Map(baseTokens.map((token) => [token.id, token]))))
+}
+
+function referencesIn(mappedTokens: Map<string, Token>): NameReferences {
+  return (token, nameReference) => {
+    tokenValueAndType(token, mappedTokens, (reference) => {
+      nameReference(reference)
+      return ''
+    })
+  }
+}
+
+function sortTokens(
+  tokens: Array<Token>,
+  tokenGroups: Array<TokenGroup>,
+  collections: Array<DesignSystemCollection>,
+  compareSameName: (a: Token, b: Token) => number = () => 0
+): Array<Token> {
+  if (exportConfiguration.tokenSortOrder !== 'alphabetical') {
+    return tokens
+  }
+  const sortNames = new Map(tokens.map((token) => [token.id, tokenObjectKeyName(token, tokenGroups, true, collections)]))
+  return [...tokens].sort(
+    (a, b) => sortNames.get(a.id)!.localeCompare(sortNames.get(b.id)!) || compareSameName(a, b)
+  )
+}
+
 /**
  * Core token processing function that handles the transformation of tokens into a structured object.
  * This function encapsulates the shared logic between single-file and separate-file outputs.
  * 
  * Features:
- * - Handles token name tracking and uniqueness
  * - Processes token values and references
  * - Manages token sorting
  * - Creates hierarchical object structure
@@ -94,9 +144,6 @@ function processTokensToObject(
   collections: Array<DesignSystemCollection> = [],
   allTokens?: Array<Token>
 ): any | null {
-  // Clear any previously cached token names to ensure clean generation
-  resetTokenNameTracking()
-
   // Skip generating empty files unless explicitly configured to do so
   if (!exportConfiguration.generateEmptyFiles && tokens.length === 0) {
     return null
@@ -106,16 +153,13 @@ function processTokensToObject(
   // This ensures that references to tokens outside the current filtered set still work
   const mappedTokens = new Map((allTokens || tokens).map((token) => [token.id, token]))
 
-  // Sort tokens if configured
-  // This can make it easier to find tokens in the generated files
-  let sortedTokens = [...tokens]
-  if (exportConfiguration.tokenSortOrder === 'alphabetical') {
-    sortedTokens.sort((a, b) => {
-      const nameA = tokenObjectKeyName(a, tokenGroups, true, collections)
-      const nameB = tokenObjectKeyName(b, tokenGroups, true, collections)
-      return nameA.localeCompare(nameB)
-    })
-  }
+  const sortedTokens = sortTokens(tokens, tokenGroups, collections, (a, b) =>
+    tokenKey(a).localeCompare(tokenKey(b), undefined, { numeric: true })
+  )
+
+  let names: Map<string, string> | undefined
+  const fileNames = () =>
+    (names ??= namesInOrder(sortTokens(tokens, tokenGroups, collections), referencesIn(mappedTokens)))
 
   // Initialize the root object that will contain all processed tokens
   const tokenObject: any = {}
@@ -126,84 +170,16 @@ function processTokensToObject(
     tokenObject._comment = exportConfiguration.disclaimer
   }
   
-  const tokenToVariableRef = (t: Token): string => {
-    // Build the reference path based on token structure configuration
-    const prefix = getTokenPrefix(t.tokenType)
-    const pathSegments = (t.tokenPath || [])
-      .filter(segment => segment && segment.trim().length > 0)
-      .map(segment => NamingHelper.codeSafeVariableName(segment, exportConfiguration.tokenNameStyle))
-
-    const tokenName = processTokenName(t, pathSegments)
-
-    let segments: string[] = []
-    if (prefix) {
-      segments.push(prefix)
-    }
-
-    // Handle different token name structure configurations
-    switch (exportConfiguration.tokenNameStructure) {
-      case TokenNameStructure.NameOnly:
-        segments.push(tokenName)
-        break
-        
-      case TokenNameStructure.CollectionPathAndName:
-        // Include collection name in the path if available
-        if (t.collectionId) {
-          const collection = collections.find(c => c.persistentId === t.collectionId)
-          if (collection) {
-            const collectionSegment = NamingHelper.codeSafeVariableName(collection.name, exportConfiguration.tokenNameStyle)
-            segments.push(collectionSegment)
-          }
-        }
-        segments.push(...pathSegments, tokenName)
-        break
-        
-      case TokenNameStructure.PathAndName:
-        segments.push(...pathSegments, tokenName)
-        break
-    }
-
-    // Add global prefix if configured
-    if (exportConfiguration.globalNamePrefix) {
-      segments.unshift(
-        NamingHelper.codeSafeVariableName(
-          exportConfiguration.globalNamePrefix, 
-          exportConfiguration.tokenNameStyle
-        )
-      )
-    }
-
-    return `{${segments.join('.')}}`
-  }
-
   // Process each token and build the hierarchical structure
   sortedTokens.forEach(token => {
     const name = tokenObjectKeyName(token, tokenGroups, true, collections)
-
-    const valueAndType =
-      token.tokenType === EASING_TOKEN_TYPE
-        ? easingTokenValue(token as EasingToken, mappedTokens, tokenToVariableRef)
-        : {
-            // Convert token to CSS-compatible value, handling references and formatting
-            value: CSSHelper.tokenToCSS(token, mappedTokens, {
-              allowReferences: exportConfiguration.useReferences,
-              decimals: exportConfiguration.colorPrecision,
-              colorFormat: exportConfiguration.colorFormat,
-              forceRemUnit: exportConfiguration.forceRemUnit,
-              remBase: exportConfiguration.remBase,
-              tokenToVariableRef
-            }).replace(/['"]/g, ""),
-            // Get the token type, forcing a return value even when prefixes are disabled
-            type: getTokenPrefix(token.tokenType, true)
-          }
+    const tokenToVariableRef = (reference: Token): string =>
+      `{${referenceKey({ reference, referringToken: token, fileNames })}}`
 
     // Create the hierarchical object structure for this token
     const hierarchicalObject = createHierarchicalStructure(
-      token.tokenPath || [],
-      token.name,
-      createTokenValue(valueAndType, token, theme),
       token,
-      collections
+      createTokenValue(tokenValueAndType(token, mappedTokens, tokenToVariableRef), token, theme)
     )
 
     // Merge the token's object structure into the main object

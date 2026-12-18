@@ -3,7 +3,6 @@ import { Token, TokenGroup, TokenType } from "@supernovaio/sdk-exporters"
 import { exportConfiguration } from ".."
 import { DEFAULT_TOKEN_PREFIXES } from "../constants/defaults"
 import { formatTokenValue } from "../utils/value-formatter"
-import { resetNameTracking } from "../utils/token-hierarchy"
 import { DesignSystemCollection } from '@supernovaio/sdk-exporters/build/sdk-typescript/src/model/base/SDKDesignSystemCollection'
 
 export function getTokenPrefix(tokenType: TokenType, forceReturn: boolean = false): string {
@@ -44,11 +43,6 @@ export function tokenObjectKeyName(
     parentGroup ?? null,
     [exportConfiguration.globalNamePrefix, prefix, collectionName].filter(Boolean).join('-')
   )
-}
-
-// Use the hierarchy-based name tracking reset
-export function resetTokenNameTracking(): void {
-  resetNameTracking()
 }
 
 export function convertedToken(
